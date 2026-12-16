@@ -1,3 +1,10 @@
 export const rooms={battle:['⚔','Battle','Fight for ordinary battle rewards.'],treasure:['◆','Treasure Vault','Gain 8 cheese. A trap may cost 4 HP per rat.'],shrine:['✦','Forgotten Shrine','Gain +2 card damage permanently, or suffer -1 card damage until the boss falls.'],camp:['♨','Campfire','Recover 20% maximum HP. No loot.'],merchant:['⚖','Merchant','Trade resources for upgrades and recruits.'],mushroom:['☘','Mushroom Grove','Gain 3 spores. Risk losing 3 HP per rat.'],boss:['♛','Boss','Mandatory boss battle and permanent blessing.']};
-export function generateMap(region,random=Math.random){const pick=a=>a[Math.floor(random()*a.length)];const columns=[[{id:'start',type:'start'}]];for(let c=1;c<=4;c++){const types=c%2?['battle','battle','battle']:['treasure','shrine','camp','merchant','mushroom'];const pool=[...types];columns.push(Array.from({length:3},(_,i)=>{const type=pick(pool);pool.splice(pool.indexOf(type),1);return {id:`${c}-${i}`,type};}));}columns.push([{id:'boss',type:'boss'}]);const edges=[];for(let c=0;c<columns.length-1;c++)for(let i=0;i<columns[c].length;i++)for(let j=0;j<columns[c+1].length;j++)if(c===0||c===4||Math.abs(i-j)<=1)edges.push([columns[c][i].id,columns[c+1][j].id]);return {region,columns,edges,current:'start',visited:['start'],pending:null};}
+export function generateMap(region,random=Math.random){
+ const pick=a=>a[Math.floor(random()*a.length)];
+ const columns=[[{id:'start',type:'start'}], [{id:'1-0',type:'battle'}], [], [{id:'3-0',type:'battle'}], [{id:'4-0',type:'merchant'}], [{id:'boss',type:'boss'}]];
+ const pool=['treasure','shrine','mushroom','camp'];
+ for(let i=0;i<3;i++){const type=pick(pool);pool.splice(pool.indexOf(type),1);columns[2].push({id:`2-${i}`,type});}
+ const edges=[];for(let c=0;c<columns.length-1;c++)for(const a of columns[c])for(const b of columns[c+1])edges.push([a.id,b.id]);
+ return {region,columns,edges,current:'start',visited:['start'],pending:null};
+}
 export const reachable=m=>m.edges.filter(e=>e[0]===m.current).map(e=>e[1]);

@@ -1,14 +1,14 @@
-import { rooms, generateMap, reachable } from "./warrens.js?v=0612";
+import { rooms, generateMap, reachable } from "./warrens.js?v=0613";
 import { sound, setMusic } from "./audio.js";
 import { leaders, recruits, cards, enemies, cardVisuals } from "./data.js";
 import { freshMeta, freshRun, createUnit } from "./state.js";
 
 const bosses=[
-{id:'tollkeeper',name:'The Tollkeeper',hp:115,attack:9,ability:'Hammer blow: heavy damage every third turn.',title:'Warrens enforcer'},
-{id:'sewer_king',name:'The Sewer King',hp:150,attack:10,ability:'Toxic breath: inflicts rot on his target.',title:'Lord of the sludge'},
-{id:'hollow_owl',name:'The Hollow Owl',hp:185,attack:12,ability:'Soul drain: reduces next turn energy by one.',title:'The moonlit terror'},
-{id:'pale_serpent',name:'The Pale Serpent',hp:220,attack:14,ability:'Constrict: heavy damage every second turn.',title:'The ivory nightmare'}];
-const currentBoss=()=>run.chapter%3===0?bosses[(Math.floor(run.chapter/3)-1)%4]:null;
+{id:'tollkeeper',name:'The Tollkeeper',hp:85,attack:6,ability:'Hammer blow: heavy damage every third turn.',title:'Warrens enforcer'},
+{id:'sewer_king',name:'The Sewer King',hp:125,attack:8,ability:'Toxic breath: inflicts rot on his target.',title:'Lord of the sludge'},
+{id:'hollow_owl',name:'The Hollow Owl',hp:165,attack:10,ability:'Soul drain: reduces next turn energy by one.',title:'The moonlit terror'},
+{id:'pale_serpent',name:'The Pale Serpent',hp:205,attack:12,ability:'Constrict: heavy damage every second turn.',title:'The ivory nightmare'}];
+const currentBoss=()=>run.map?.pending==="boss"?bosses[(run.map.region-1)%bosses.length]:null;
 const blessings=[['attack',3,'Bloodlust'],['energy',1,'Royal Favour'],['block',4,'Ironhide'],['draw',1,'Quick Thinking'],['poison',3,'Plague Crown'],['heal',3,'Moss Blessing']];
 const bossArt=(b,kind)=>`assets/bosses/${b.id}_${kind}.png`;
 const portraits = {toll_thug:"toll_thug.png",crossbow_weasel:"crossbow_weasel.png",tollkeeper:"tollkeeper.png",pretender:"the_pretender.png",scrapper:"the_scrapper.png",tinkerer:"the_tinkerer.png",guardian:"rat_companion_guardian.png",nibs:"nibs.png",grub:"grub.png",mould:"father_mould.png",squeak:"madam_squeak.png"};
@@ -44,7 +44,7 @@ function loadMeta() {
 }
 function saveGame() {
   if(!run.active)return;
-  const payload = { meta, run, nextUnitId };
+  const payload = { meta, run, nextUnitId, version:"0.6.13" };
   localStorage.setItem("ratKingdomSave", JSON.stringify(payload));
   localStorage.setItem("ratKingdomMeta", JSON.stringify(meta));
   $("save-status").textContent = "Saved locally";
@@ -53,9 +53,9 @@ function saveGame() {
 function loadGame() {
   try {
     const saved = JSON.parse(localStorage.getItem("ratKingdomSave"));
-    if (!saved) { log("No saved expedition found."); return false; }
+    if (!saved || saved.version!=="0.6.13") { log("No saved expedition found."); return false; }
     meta = saved.meta || meta; run = saved.run; nextUnitId = saved.nextUnitId || 1;
-    if(!run.map){run.map=generateMap(Math.floor((run.chapter||0)/3)+1);run.chapter=(run.map.region-1)*3;openMap();return true;} if(run.map.phase==="map"){openMap();return true;} if(run.map.phase==="room"){renderRoom();return true;} if(run.map.phase==="market"){openMarket();return true;} renderCombat(); if(run.battleOver && run.result?.boss && !run.result.chosen && run.result.won){renderResults();showScreen("results");}else if(run.battleOver && alive(run.party).length){renderResults();showScreen("results");} else showScreen(run.battleOver ? "chronicle" : "combat");
+    if(!run.map){run.map=generateMap(Math.floor((run.chapter||0)/3)+1);run.chapter=(run.map.region-1)*3;openMap();return true;} if(run.map.phase==="map"){openMap();return true;} if(run.map.phase==="room"){renderRoom();return true;} if(run.map.phase==="market"){openMarket();return true;} if(run.map.phase==="boss-intro"){const b=currentBoss();$("boss-intro-art").src=bossArt(b,"intro");$("boss-intro-title").textContent=b.name;$("boss-intro-copy").textContent=b.ability;showScreen("boss-intro");return true;} renderCombat(); if(run.battleOver && run.result?.boss && !run.result.chosen && run.result.won){renderResults();showScreen("results");}else if(run.battleOver && alive(run.party).length){renderResults();showScreen("results");} else showScreen(run.battleOver ? "chronicle" : "combat");
     $("save-status").textContent = "Save loaded";
     return true;
   } catch { log("The save appears to have been eaten by something."); return false; }
@@ -250,6 +250,7 @@ function dealDamage(target,amount) {
 }
 function onRatDeath(rat) {
   meta.deaths++;
+  run.fallenIds??=[]; if(!run.fallenIds.includes(rat.id))run.fallenIds.push(rat.id);
   addChronicle(`${rat.name} fell in the Warrens`,`${rat.name} died during the first expedition. The tunnels have one more secret and one fewer rat.`);
   run.party.filter(u=>u.alive).forEach(u=>{
     if(u.id==="grub" && rat.id==="nibs") u.memories.push("Nibs' death");
@@ -319,22 +320,22 @@ function renderMarket(){
  offer(`${u.name}: Heal 10 HP · 🧀 3`,"cheese",3,()=>u.hp=Math.min(u.maxHp,u.hp+10),u.hp<u.maxHp,"healing_potion",hp(u,10));
  offer(`${u.name}: +5 maximum HP · ⚙ 5`,"scrap",5,()=>{u.maxHp+=5;u.hp+=5;},true,"health_upgrade",`${u.hp}/${u.maxHp} → ${u.hp+5}/${u.maxHp+5} HP`);
  offer(`${u.name}: Cleanse · ☘ 2`,"spores",2,()=>{u.poison=0;u.weakened=false;u.marked=0;},!!(u.poison||u.weakened||u.marked),"mystic_spores",[u.poison?`Poison: ${u.poison} → 0`:"",u.weakened?"Weakened → cleared":"",u.marked?"Marked → cleared":""].filter(Boolean).join(" · "));}
- for(const t of recruits.filter(t=>!run.party.some(u=>u.id===t.id)))offer(`Recruit ${t.name} · 🧀 10`,"cheese",10,()=>{const u=createUnit(t,"player");u.unitId=unitId();run.party.push(u);},run.party.length<5,`cards/${portraits[t.id]}`,`${t.title} · +${t.hp} gang HP\n${perkText(t.id)}${t.id==='nibs'?' · +2 scrap after victory':''}`);
+ for(const t of recruits.filter(t=>!run.party.some(u=>u.id===t.id)&&!run.fallenIds?.includes(t.id)))offer(`Recruit ${t.name} · 🧀 10`,"cheese",10,()=>{const u=createUnit(t,"player");u.unitId=unitId();run.party=run.party.filter(r=>r.alive);run.party.push(u);},alive(run.party).length<5,`cards/${portraits[t.id]}`,`${t.title} · +${t.hp} gang HP\n${perkText(t.id)}${t.id==='nibs'?' · +2 scrap after victory':''}`);
  const deck=[...run.hand,...run.drawPile,...run.discardPile];
  for(const c of deck.filter((c,i)=>deck.findIndex(d=>d.id===c.id)===i&&["damage","block","heal","sweep","random_damage","crumb"].includes(c.effect)))offer(`Upgrade ${c.name} (+2) · ⚙ 4`,"scrap",4,()=>{for(const d of deck.filter(d=>d.id===c.id)){d.value+=2;d.text=d.text.replace(/\d+/,String(d.value));}},true,"weapon_upgrade",`${cardText(c)} → ${cardText(c,2)} · Energy ${c.cost}`);
  offer("Buy Rot & Plague · ☘ 4","spores",4,()=>run.drawPile.push(clone(cards.plague_bite)),true,"magic_card",`${cardText(cards.plague_bite)} · Energy ${cards.plague_bite.cost}`);
  offer("Campfire: recover 20% HP",null,0,()=>{run.marketRested=true;alive(run.party).forEach(u=>u.hp=Math.min(u.maxHp,u.hp+Math.ceil(u.maxHp*.2)));},!run.marketRested,"campfire",alive(run.party).map(u=>hp(u,Math.ceil(u.maxHp*.2))).join(" · "));
- const camp=offers.pop();if(!run.marketOffers){run.marketOffers=shuffle(offers.filter(o=>o.allowed)).slice(0,4).map(o=>o.label);run.marketSold=[];}
+ const camp=offers.pop();if(!run.marketOffers){const available=offers.filter(o=>o.allowed);const recruit=shuffle(available.filter(o=>o.label.startsWith("Recruit ")))[0];run.marketOffers=[...(recruit?[recruit]:[]),...shuffle(available.filter(o=>o!==recruit)).slice(0,recruit?3:4)].map(o=>o.label);run.marketSold=[];}
  for(const label of run.marketOffers){const o=[...offers,camp].find(x=>x.label===label);const sold=run.marketSold.includes(label);const tile=document.createElement("article");tile.className="market-tile";const art=document.createElement("img");const recruit=recruits.find(t=>label.startsWith("Recruit "+t.name));const fallback=recruit?`cards/${portraits[recruit.id]}`:label.includes("Heal")?"healing_potion":label.includes("maximum")?"health_upgrade":label.includes("Cleanse")?"mystic_spores":label.includes("Upgrade")?"weapon_upgrade":"magic_card";const path=o?.art||fallback;tile.dataset.kind=recruit?"recruit":path;art.src="assets/"+(path.startsWith("cards/")?path:`shop/shop_${path}.png`);art.alt="";const title=document.createElement("h3");title.textContent=label.split(" · ")[0];const detail=document.createElement("p");detail.textContent=sold?"SOLD":o?.detail||"Unavailable";const btn=document.createElement("button");btn.className="button";btn.textContent=sold?"SOLD":o?`${recruit?"Recruit":"Purchase"} · ${o.cost} ${o.key}`:"Unavailable";btn.disabled=sold||!o||!o.allowed||(o.key&&r[o.key]<o.cost);btn.onclick=()=>{if(btn.disabled)return;if(o.key)r[o.key]-=o.cost;o.action();sound(recruit?"victory":"heal");run.marketSold.push(label);renderMarket();};const tag=document.createElement("div");tag.className="market-tag";tag.textContent=recruit?"NEW RECRUIT":({healing_potion:"HEALING",health_upgrade:"VITALITY",weapon_upgrade:"CARD UPGRADE",mystic_spores:"CLEANSING",magic_card:"ARCANE CARD"}[path]||"OFFER");tile.append(tag,art,title,detail,btn);stock.append(tile);}
  const rest=$("market-rest");rest.innerHTML=`<img src="assets/shop/shop_campfire.png" alt="Campfire"><div><h3>Rest Area</h3><p>${run.marketRested?"Your gang is rested.":"Recover 20% maximum HP per surviving rat. Free, once per visit."}</p><p class="rest-values">${run.marketRested?"":escapeHtml(camp.detail)}</p></div><button class="button" ${run.marketRested?"disabled":""}>${run.marketRested?"Rested":"Rest by the Fire · Free"}</button>`;rest.querySelector("button").onclick=()=>{if(run.marketRested)return;camp.action();sound("heal");renderMarket();};
 }
 
-async function startMapBattle(){run.map.phase="combat";if(finishing)return;finishing=true;lockControls();run.chapter=(run.chapter||1)+1;run.battleOver=false;run.result=null;run.energyDrain=0;const scale=1+Math.max(0,run.chapter-2)*.15;run.enemies=(currentBoss()?[{...currentBoss(),boss:true}]:enemies.slice(0,2)).map(e=>{const t=clone(e);t.hp=t.maxHp=Math.round(t.hp*scale);t.attack=Math.round(t.attack*scale);const u=createUnit(t,"enemy");u.unitId=unitId();return u;});run.drawPile=shuffle([...run.hand,...run.drawPile,...run.discardPile]);run.hand=[];run.discardPile=[];run.turn=1;run.attackBuff=0;run.firstAttackBonus=false;run.royalDecreeUsed=false;run.selectedUnitId=null;run.selectedCardId=null;pendingCard=null;choosingAttackTarget=false;run.maxEnergy=energyCapacity();run.energy=run.maxEnergy;run.party.forEach(u=>{u.ap=u.maxAp;u.block=0;u.bonusAttack=0;});drawCards(stats().draw);battleEvents=[];const names=["A toll in blood and cheese","The Forgotten Tunnels","The Iron Gate","The Hollow Cistern","The Drowned Passage"];const title=currentBoss()?.name||names[(run.chapter-1)%names.length];$("encounter-title").textContent=title;$("encounter-eyebrow").textContent=`The Dripping Warrens · Encounter ${run.chapter}`;renderCombat();if(currentBoss()){const b=currentBoss();$("boss-intro-art").src=bossArt(b,"intro");$("boss-intro-title").textContent=b.name;$("boss-intro-copy").textContent=b.ability;showScreen("boss-intro");finishing=false;lockControls();return;}showScreen("combat");const overlay=$("encounter-transition");overlay.querySelector("h2").textContent=`Encounter ${run.chapter}: ${title}`;overlay.hidden=false;sound("turn");await wait(2300);overlay.hidden=true;finishing=false;lockControls();renderCombat();announce("YOUR TURN");}
+async function startMapBattle(){if(finishing)return;run.map.phase="combat";finishing=true;lockControls();run.chapter=(run.map.region-1)*3+(run.map.pending==="boss"?3:run.map.columns.findIndex(col=>col.some(n=>n.id===run.map.pending))===1?1:2);run.battleOver=false;run.result=null;run.energyDrain=0;const scale=currentBoss()?1:1+Math.min(1,Math.max(0,run.map.region-1)*.15);run.enemies=(currentBoss()?[{...currentBoss(),boss:true}]:[enemies[(run.chapter-1)%2]]).map(e=>{const t=clone(e);t.hp=t.maxHp=Math.round(t.hp*scale);t.attack=Math.round(t.attack*scale);const u=createUnit(t,"enemy");u.unitId=unitId();return u;});run.drawPile=shuffle([...run.hand,...run.drawPile,...run.discardPile]);run.hand=[];run.discardPile=[];run.turn=1;run.attackBuff=0;run.firstAttackBonus=false;run.royalDecreeUsed=false;run.selectedUnitId=null;run.selectedCardId=null;pendingCard=null;choosingAttackTarget=false;run.maxEnergy=energyCapacity();run.energy=run.maxEnergy;run.party.forEach(u=>{u.ap=u.maxAp;u.block=0;u.bonusAttack=0;});drawCards(stats().draw);battleEvents=[];const names=["A toll in blood and cheese","The Forgotten Tunnels","The Iron Gate","The Hollow Cistern","The Drowned Passage"];const title=currentBoss()?.name||names[(run.chapter-1)%names.length];$("encounter-title").textContent=title;$("encounter-eyebrow").textContent=`The Dripping Warrens · Encounter ${run.chapter}`;renderCombat();if(currentBoss()){const b=currentBoss();$("boss-intro-art").src=bossArt(b,"intro");$("boss-intro-title").textContent=b.name;$("boss-intro-copy").textContent=b.ability;run.map.phase="boss-intro";showScreen("boss-intro");finishing=false;lockControls();return;}showScreen("combat");const overlay=$("encounter-transition");overlay.querySelector("h2").textContent=`Encounter ${run.chapter}: ${title}`;overlay.hidden=false;sound("turn");await wait(2300);overlay.hidden=true;finishing=false;lockControls();renderCombat();announce("YOUR TURN");}
 
 $("chronicle-back-button").addEventListener("click",()=>showScreen("menu"));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("art-preview").open&&pendingCard){pendingCard=null;run.selectedCardId=null;renderCombat();log("Card selection cancelled.");}});
 
-$("face-boss").onclick=()=>{showScreen("combat");renderCombat();announce("BOSS BATTLE");};
+$("face-boss").onclick=()=>{run.map.phase="combat";showScreen("combat");renderCombat();announce("BOSS BATTLE");};
 showScreen("menu");
 window.ratKingdomReady = true;
 
