@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#211b19">
+  <title>Rat Kingdom · Build 0.6.12</title>
+  <link rel="stylesheet" href="css/main.css?v=0612">
+</head>
+<body>
+  <div class="paper-grain"></div>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">☠</span><span>RAT KINGDOM</span><small>THE DRIPPING WARRENS</small><span class="build-tag">BUILD 0.6.12</span></div>
+    <div class="top-actions">
+      <span id="save-status" class="save-status">Not saved</span>
+      <label class="audio-control">SFX <input id="volume-fx" type="range" min="0" max="1" step="0.05" value="0.55"></label><label class="audio-control">Music <input id="volume-music" type="range" min="0" max="1" step="0.05" value="0.2"></label><button class="button button-quiet" id="mute-audio">Mute</button><button class="button button-quiet" id="save-button">Save</button>
+      <button class="button button-quiet" id="load-button">Load</button>
+      <button class="button button-quiet" id="restart-button">New expedition</button>
+    </div>
+  </header>
+
+  <div id="boot-warning" role="alert" style="display:none; position:fixed; z-index:1000; left:16px; right:16px; top:76px; padding:14px 18px; background:#6f2924; color:#fff4df; border:2px solid #e1c995; box-shadow:0 5px 20px #0008; font:14px/1.4 monospace;">
+    <strong>RAT KINGDOM COULD NOT START</strong><br>
+    The game script did not load. Do not open index.html by double-clicking it. Run START-GAME.bat from the extracted game folder, then open the address it displays.
+    <div id="boot-error-detail" style="margin-top:6px; opacity:.85"></div>
+  </div>
+  <script>
+    window.addEventListener('error', function (event) {
+      var warning = document.getElementById('boot-warning');
+      if (warning) { warning.style.display = 'block'; document.getElementById('boot-error-detail').textContent = event.message || 'A script error occurred.'; }
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+      var warning = document.getElementById('boot-warning');
+      if (warning) { warning.style.display = 'block'; document.getElementById('boot-error-detail').textContent = String(event.reason || 'A startup error occurred.'); }
+    });
+    setTimeout(function () {
+      if (!window.ratKingdomReady) {
+        var warning = document.getElementById('boot-warning');
+        if (warning) warning.style.display = 'block';
+      }
+    }, 1800);
+  </script>
+  <main id="app" class="app-shell">
+    <section id="screen-menu" class="screen active">
+      <div class="hero">
+        <div class="eyebrow">A small tale of terrible decisions</div>
+        <h1>THE KINGDOM<br><em>BENEATH</em></h1>
+        <p class="hero-copy">The old king is missing. The tunnels are hungry.<br>Gather a gang, keep them alive, and try not to become lunch.</p>
+        <div class="menu-actions"><button class="button" id="language-toggle">English | Русский</button>
+          <button class="button button-primary" id="new-game-button">Begin an expedition</button>
+          <button class="button" id="continue-button">Continue saved expedition</button>
+        </div>
+        <div class="hero-footnote">A gothic little roguelike about rats, loyalty and poor judgement.</div>
+      </div>
+      <div class="menu-art" aria-hidden="true">
+        <div class="moon"></div><div class="arch arch-one"></div><div class="arch arch-two"></div>
+        <div class="rat-silhouette">♟</div><div class="drip drip-one"></div><div class="drip drip-two"></div>
+        <div class="art-caption">“All kingdoms are built on something.”<br><small>Usually something damp.</small></div>
+      </div>
+    </section>
+
+    <section id="screen-leaders" class="screen">
+      <div class="section-heading">
+        <div class="eyebrow">Chapter zero · Choose your trouble</div>
+        <h2>Who leads this little disaster?</h2>
+        <p>Each leader changes your opening strategy. None of them are particularly qualified.</p>
+      </div>
+      <div id="leader-list" class="leader-grid"></div>
+      <div class="screen-footer"><button class="button button-quiet" id="back-menu-button">Back</button><button class="button button-primary" id="confirm-leader-button" disabled>Choose this leader</button></div>
+    </section>
+
+    <section id="screen-recruit" class="screen">
+      <div class="section-heading">
+        <div class="eyebrow">The Dripping Warrens · Recruitment</div>
+        <h2>Find two willing accomplices</h2>
+        <p>“Willing” is a flexible term. Choose two rats to join your expedition.</p>
+      </div>
+      <div id="recruit-list" class="recruit-grid"></div>
+      <div class="recruit-summary"><span id="recruit-count">0 / 2 recruited</span><span>Maximum gang size: 3</span></div>
+      <div class="screen-footer"><span class="muted">You can recruit more rats in later chapters.</span><button class="button button-primary" id="start-combat-button" disabled>Enter the tunnels</button></div>
+    </section>
+
+    <section id="screen-combat" class="screen"><div id="combat-announcement" role="status" aria-live="polite"></div>
+      <div class="combat-header">
+        <div><div id="encounter-eyebrow" class="eyebrow">The Dripping Warrens · Encounter 01</div><h2 id="encounter-title">A toll in blood and cheese</h2></div>
+        <div class="resources">
+          <span>🧀 <b id="cheese-count">12</b><small>Cheese</small></span><span>⚙ <b id="scrap-count">4</b><small>Scrap</small></span><span>☘ <b id="spore-count">0</b><small>Spores</small></span>
+        </div>
+      </div>
+      <div id="gang-stats" class="gang-stats"></div><div class="battlefield">
+        <div class="battle-side">
+          <div class="side-label gang-heading">YOUR GANG · Passive bonuses</div>
+          <div id="party-board" class="unit-board"></div>
+        </div>
+        <div class="battle-divider"><span>VS</span></div>
+        <div class="battle-side enemy-side">
+          <div class="side-label">THE TOLLKEEPER'S CREW</div>
+          <div id="enemy-board" class="unit-board"></div>
+        </div>
+      </div>
+      <div class="battle-controls">
+        <div class="turn-info"><span id="turn-label">YOUR TURN</span><span id="energy-label">Energy 3 / 3</span></div>
+
+        <div class="combat-lower">
+        <div id="battle-log" class="battle-log"><div class="feed-title">FIELD REPORT</div><ol id="battle-feed" class="battle-feed"><li>The tunnel smells of wet stone and unpaid taxes.</li></ol></div>
+        <div class="hand-area"><div class="hand-heading"><span>ACTION CARDS · Spend energy</span><span id="selection-hint" role="status">Play cards using energy.</span><button class="button button-primary" id="end-turn-button">End turn</button></div>
+        <div id="hand" class="hand"></div></div></div>
+
+      </div>
+    </section>
+
+    <section id="screen-boss-intro" class="screen"><div class="boss-intro-panel"><h2 id="boss-intro-title"></h2><img id="boss-intro-art" alt="Boss introduction"><p id="boss-intro-copy"></p><button class="button button-primary" id="face-boss">Face the Boss</button></div></section><section id="screen-results" class="screen">
+      <div class="results-panel">
+        <div class="eyebrow">The first scrape</div>
+        <h2 id="result-title">A narrow victory</h2>
+        <p id="result-copy"></p>
+        <div id="result-details" class="result-details"></div>
+        <button class="button button-primary" id="continue-results-button">Continue</button>
+      </div>
+    </section>
+
+    <section id="screen-map" class="screen"><div class="map-head"><h2>The Warrens Map</h2><h3 id="map-region"></h3><p>Choose a connected room. All paths lead to the boss.</p><div id="map-wallet"></div><div id="map-stats" class="gang-stats"></div><p id="map-curse"></p></div><div class="map-scroll"><div id="map-board"></div></div></section><section id="screen-room" class="screen"><div class="room-panel"><div id="room-icon"></div><h2 id="room-title"></h2><p id="room-copy"></p><p id="room-outcome" role="status"></p><button class="button button-primary" id="room-action">Accept the risk</button> <button class="button" id="room-skip">Walk away</button> <button class="button button-primary" id="room-continue" hidden>Return to the Map</button></div></section><section id="screen-market" class="screen"><header class="market-header"><div><div class="eyebrow">A refuge beneath the streets</div><h2>The Warrens Market</h2></div><div id="market-wallet"></div></header><div class="market-intro"><div class="market-merchant"><img src="assets/shop/shop_merchant.png" alt="Rat merchant"><div><h3>The Merchant</h3><p>“Come closer, little sovereign. Everything has a price. Except the fire.”</p></div></div><div class="market-gang"><h3>Your gang</h3><div id="market-party"></div></div></div><div id="market-stats" class="gang-stats"></div><div id="boss-warning" role="status"></div><div class="market-heading">✦ &nbsp; Merchant's wares &nbsp; ✦</div><div id="market-stock" class="market-stock"></div><div id="market-rest" class="market-rest"></div><div class="market-exit"><p id="market-message" role="status"></p><button class="button button-primary" id="market-next">Return to the Map</button></div></section><section id="screen-chronicle" class="screen">
+      <div class="section-heading"><div class="eyebrow">The things that remain</div><h2>The Chronicle</h2><p>Names, debts and unfortunate endings.</p></div>
+      <div id="chronicle-content" class="chronicle-content"></div>
+      <div class="screen-footer"><button class="button" id="chronicle-back-button">Return to menu</button></div>
+    </section>
+  </main>
+
+  <footer class="footer"><span>RAT KINGDOM</span><span>BUILD 0.6.12 · GOTHIC STORYBOOK EDITION</span></footer>
+  <dialog id="art-preview" aria-label="Card artwork"><button id="close-art-preview" class="button" autofocus>Close ×</button><img id="preview-image" alt="Card artwork"><p id="preview-name"></p></dialog>
+  <script type="module" src="js/main.js?v=0612"></script>
+  <script type="module" src="js/language.js?v=0612"></script>
+<div id="encounter-transition" hidden><div><h2></h2><p>The gang presses deeper into the Warrens...</p></div></div></body>
+</html>
