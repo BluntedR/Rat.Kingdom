@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#211b19">
-  <title>Rat Kingdom · Build 0.6.18</title>
-  <link rel="stylesheet" href="css/main.css?v=0618final">
+  <title>Rat Kingdom · Build 0.6.19</title>
+  <link rel="stylesheet" href="css/main.css?v=0619">
 </head>
 <body>
   <div class="paper-grain"></div>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">☠</span><span>RAT KINGDOM</span><small>THE DRIPPING WARRENS</small><span class="build-tag">BUILD 0.6.18</span></div>
+    <div class="brand"><span class="brand-mark">☠</span><span>RAT KINGDOM</span><small>THE DRIPPING WARRENS</small><span class="build-tag">BUILD 0.6.19</span></div>
     <div class="top-actions">
       <span id="save-status" class="save-status">Not saved</span>
       <label class="audio-control">SFX <input id="volume-fx" type="range" min="0" max="1" step="0.05" value="0.55"></label><label class="audio-control">Music <input id="volume-music" type="range" min="0" max="1" step="0.05" value="0.2"></label><button class="button button-quiet" id="mute-audio">Mute</button><button class="button button-quiet" id="save-button">Save</button>
@@ -119,16 +119,16 @@
       </div>
     </section>
 
-    <section id="screen-map" class="screen"><div class="map-head"><h2>The Warrens Map</h2><h3 id="map-region"></h3><p>Choose a connected room. All paths lead to the boss.</p><div id="map-wallet"></div><div id="map-stats" class="gang-stats"></div><p id="map-curse"></p></div><div class="map-scroll"><div id="map-board"></div></div></section><section id="screen-room" class="screen"><div class="room-panel" id="room-panel"><img id="room-art" class="room-art" alt="" hidden><div class="room-content"><div id="room-icon"></div><h2 id="room-title"></h2><p id="room-copy"></p><div id="room-reward" hidden><h3 id="room-reward-title"></h3><div id="room-values"></div><p id="room-outcome" role="status"></p></div><div id="room-options"></div><button hidden class="button button-primary" id="room-action">Accept the risk</button> <button class="button" id="room-skip">Walk away</button> <button class="button button-primary" id="room-continue" hidden>Return to the Map</button></div></div></section><section id="screen-market" class="screen"><header class="market-header"><div><div class="eyebrow">A refuge beneath the streets</div><h2>The Warrens Market</h2></div><div id="market-wallet"></div></header><div class="market-intro"><div class="market-merchant"><img src="assets/encounters/merchant.png" alt="Rat merchant"><div><h3>The Merchant</h3><p>“Come closer, little sovereign. Everything has a price. Except the fire.”</p></div></div><div class="market-gang"><h3>Your gang</h3><div id="market-party"></div></div></div><div id="market-stats" class="gang-stats"></div><div id="boss-warning" role="status"></div><nav class="market-tabs" aria-label="Market sections"><button type="button" id="market-tab-wares" aria-pressed="true"><img src="assets/encounters/merchant.png" alt=""><span><strong>Merchant’s Wares</strong><small>Recruit, upgrade and resupply</small></span></button><button type="button" id="market-tab-evolution" aria-pressed="false"><img src="assets/encounters/rat_forge.png" alt=""><span><strong>The Rat Forge</strong><small>Transform your cards · 6 scrap</small></span></button></nav><div id="market-stock" class="market-stock"></div><section id="market-evolutions" class="progression-panel" hidden></section><div id="market-rest" class="market-rest"></div><div class="market-exit"><p id="market-message" role="status"></p><button class="button button-primary" id="market-next">Return to the Map</button></div></section><section id="screen-chronicle" class="screen">
+    <section id="screen-map" class="screen"><div class="map-head"><h2>The Warrens Map</h2><h3 id="map-region"></h3><p>Choose a connected room. All paths lead to the boss.</p><div id="map-wallet"></div><div id="map-stats" class="gang-stats"></div><p id="map-curse"></p></div><div class="map-scroll"><div id="map-board"></div></div></section><section id="screen-room" class="screen"><div class="room-panel" id="room-panel"><img id="room-art" class="room-art" alt="" hidden><div class="room-content"><div id="room-icon"></div><h2 id="room-title"></h2><p id="room-copy"></p><div id="room-reward" hidden><h3 id="room-reward-title"></h3><div id="room-values"></div><p id="room-outcome" role="status"></p></div><div id="room-options"></div><button hidden class="button button-primary" id="room-action">Accept the risk</button> <button class="button" id="room-skip">Walk away</button> <button class="button button-primary" id="room-continue" hidden>Return to the Map</button></div></div></section><section id="screen-market" class="screen"><header class="market-header"><div><div class="eyebrow">A refuge beneath the streets</div><h2>The Warrens Market</h2></div><div id="market-wallet"></div></header><div class="market-intro"><div class="market-merchant"><img src="assets/encounters/merchant.png" alt="Rat merchant"><div><h3>The Merchant</h3><p>“Come closer, little sovereign. Everything has a price. Except the fire.”</p></div></div><div class="market-gang"><h3>Your gang</h3><div id="market-party"></div></div></div><div id="market-stats" class="gang-stats"></div><div id="boss-warning" role="status"></div><nav class="market-tabs" aria-label="Market sections"><button type="button" id="market-tab-wares" aria-pressed="true"><img src="assets/encounters/merchant.png" alt=""><span><strong>Merchant’s Wares</strong><small>Recruit, upgrade and resupply</small></span></button><button type="button" id="market-tab-evolution" aria-pressed="false"><img src="assets/encounters/rat_forge.png" alt=""><span><strong>The Rat Forge</strong><small>Transform your cards · 8 scrap</small></span></button></nav><div id="market-stock" class="market-stock"></div><section id="market-evolutions" class="progression-panel" hidden></section><div id="market-rest" class="market-rest"></div><div class="market-exit"><p id="market-message" role="status"></p><button class="button button-primary" id="market-next">Return to the Map</button></div></section><section id="screen-chronicle" class="screen">
       <div class="section-heading"><div class="eyebrow">The things that remain</div><h2>The Chronicle</h2><p>Names, debts and unfortunate endings.</p></div>
       <div id="chronicle-content" class="chronicle-content"></div>
       <div class="screen-footer"><button class="button" id="chronicle-back-button">Return to menu</button></div>
     </section>
   </main>
 
-  <footer class="footer"><span>RAT KINGDOM</span><span>BUILD 0.6.18 · GOTHIC STORYBOOK EDITION</span></footer>
+  <footer class="footer"><span>RAT KINGDOM</span><span>BUILD 0.6.19 · GOTHIC STORYBOOK EDITION</span></footer>
   <dialog id="art-preview" aria-label="Card artwork"><button id="close-art-preview" class="button" autofocus>Close ×</button><img id="preview-image" alt="Card artwork"><p id="preview-name"></p></dialog>
-  <script type="module" src="js/main.js?v=0618final"></script>
-  <script type="module" src="js/language.js?v=0618final"></script>
+  <script type="module" src="js/main.js?v=0619"></script>
+  <script type="module" src="js/language.js?v=0619"></script>
 <div id="encounter-transition" hidden><div><h2></h2><p>The gang presses deeper into the Warrens...</p></div></div><dialog id="region-transition" aria-label="Region transition"><h2></h2><h3></h3><p></p></dialog></body>
 </html>

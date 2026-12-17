@@ -15,7 +15,7 @@ export function createUnit(template, team, leader = false) {
 export function freshRun() {
   return {
     active:false, leaderId:null, party:[], enemies:[],
-    resources:{cheese:12,scrap:4,spores:0},
+    resources:{cheese:10,scrap:3,spores:0},
     energy:3,maxEnergy:3, hand:[], drawPile:[], discardPile:[],
     turn:1, selectedUnitId:null, selectedCardId:null,
     battleOver:false, rewardClaimed:false, firstAttackBonus:false,
