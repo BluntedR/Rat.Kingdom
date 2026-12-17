@@ -723,3 +723,23 @@ body:has(#screen-market.active) .app-shell{width:min(1600px,calc(100% - 32px));m
 #market-evolutions .button:hover:not(:disabled){background:#f5e4c2;color:#302317}
 @media(max-width:700px){#market-evolutions .progression-row{grid-template-columns:repeat(2,minmax(0,1fr))}.evolution-base{grid-column:1/-1}}
 @media(max-width:420px){#market-evolutions .progression-row{grid-template-columns:1fr}.market-tabs{flex-wrap:wrap}}
+/* Rat Forge: compact, separate destination, no catalogue-sized buttons. */
+#screen-market #boss-warning:not(:empty){background:linear-gradient(90deg,#3d1917,#682b24,#3d1917);color:#f4d7a1;border:1px solid #b17b50;padding:7px 12px;font-size:18px;margin:8px 0 14px}
+#screen-market .market-tabs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:center;gap:16px;margin:12px 0}
+#screen-market .market-tabs button{min-height:0;height:auto;text-transform:none;letter-spacing:normal}
+#screen-market #market-tab-wares{background:#33271d;color:#f0dcb5;border:1px solid #9d8153;padding:12px}
+#screen-market #market-tab-wares[aria-pressed=true]{border-color:#e5c184;box-shadow:inset 0 -3px #d6ae6a}
+#screen-market #market-tab-evolution{display:flex;align-items:center;text-align:left;gap:12px;padding:5px 12px 5px 5px;background:linear-gradient(100deg,#63351e,#2b2018);border:2px solid #c68d4b;color:#ffe1a8;box-shadow:0 0 12px #a65c2933}
+#market-tab-evolution img{width:clamp(80px,13vw,180px);height:clamp(48px,7vh,84px);object-fit:cover;object-position:center 45%}
+#market-tab-evolution span{display:grid;gap:4px}#market-tab-evolution strong{font-size:clamp(19px,2vw,28px)}#market-tab-evolution small{font-size:15px;font-weight:normal}#screen-market #market-tab-evolution[aria-pressed=true]{border-color:#ffcf83;box-shadow:0 0 14px #c68d4b66}
+#market-evolutions{padding:clamp(10px,1.5vw,20px);margin:8px 0;background:radial-gradient(ellipse at top,#49301f,#211a15);border:1px solid #9d7447}
+.forge-heading h3,.forge-heading p{margin:0 0 6px}.forge-heading p{font-size:17px;color:#e3cba5}
+.forge-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+#screen-market .forge-select{height:auto;min-height:42px;padding:8px;background:#30251b;color:#f2dfb4;border:1px solid #806743;font:16px/1.3 Georgia,serif;white-space:normal;text-transform:none;letter-spacing:normal;overflow-wrap:anywhere;cursor:pointer}
+#screen-market .forge-select[aria-pressed=true]{background:#76502d;border-color:#e7bd79;color:#fff1d1}
+.forge-base{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px;padding:12px;border-block:1px solid #806743;color:#f1dfbd;font-size:17px}.forge-base strong{font-size:21px}.forge-base small{color:#d6b67f}
+.forge-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.forge-option{display:flex;flex-direction:column;gap:8px;padding:clamp(12px,1.5vw,20px);background:#39271f;border:1px solid #a46e48;color:#f2ddc0;min-width:0}.forge-option-1{background:#2e3023;border-color:#84905c;color:#e4e8c7}.forge-option h4{font: bold clamp(20px,1.7vw,26px) Georgia,serif;margin:0;color:inherit}.forge-option p{font-size:18px;line-height:1.4;margin:0;overflow-wrap:anywhere}.forge-option small{font-size:16px;color:#e1c28c}.forge-buy,#screen-market .forge-buy{height:auto;min-height:42px;margin-top:auto;padding:10px 14px;background:#79502e;color:#fff1d0;border:1px solid #d2a66b;font:bold 17px Georgia,serif;white-space:normal;text-transform:none;letter-spacing:normal;cursor:pointer}.forge-buy:disabled,#screen-market .forge-buy:disabled{background:#3e352a;color:#d5c3a7;opacity:1;border-style:dashed;cursor:default}.forge-done{text-align:center;color:#e7c58c;font-size:20px}
+.forge-celebration{width:min(680px,90vw);max-height:90dvh;overflow:auto;background:#271c15;color:#f4d9a6;border:2px solid #c4975c;padding:16px;text-align:center}.forge-celebration::backdrop{background:#130d09dd}.forge-celebration img{width:100%;max-height:48dvh;object-fit:contain}.forge-celebration h3{font-size:26px;margin:8px}.forge-celebration p{font-size:20px;margin:8px}.forge-celebration.striking img{animation:forge-strike .85s ease-out}@keyframes forge-strike{20%{filter:brightness(1.4);transform:translateY(2px)}40%{filter:brightness(1.05)}60%{filter:brightness(1.25)}}
+@media(max-width:700px){#screen-market .market-tabs{grid-template-columns:1fr;gap:8px}.forge-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.forge-options{grid-template-columns:1fr}.forge-base{justify-content:flex-start}}@media(prefers-reduced-motion:reduce){.forge-celebration.striking img{animation:none}}
+
+@media (prefers-reduced-motion: reduce){#encounter-transition:not([hidden]){animation:none;}}
