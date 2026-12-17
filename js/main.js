@@ -1,13 +1,14 @@
+import { chooseIntent, intent, describe, execute } from "./boss-attacks.js?v=0615b";
 import { rooms, generateMap, reachable } from "./warrens.js?v=0614b";
-import { sound, setMusic } from "./audio.js";
+import { sound, setMusic } from "./audio.js?v=0615b";
 import { leaders, recruits, cards, enemies, cardVisuals } from "./data.js";
 import { freshMeta, freshRun, createUnit } from "./state.js";
 
 const bosses=[
-{id:'tollkeeper',name:'The Tollkeeper',hp:85,attack:6,ability:'Hammer blow: heavy damage every third turn.',title:'Warrens enforcer'},
-{id:'sewer_king',name:'The Sewer King',hp:125,attack:8,ability:'Toxic breath: inflicts rot on his target.',title:'Lord of the sludge'},
-{id:'hollow_owl',name:'The Hollow Owl',hp:165,attack:10,ability:'Soul drain: reduces next turn energy by one.',title:'The moonlit terror'},
-{id:'pale_serpent',name:'The Pale Serpent',hp:205,attack:12,ability:'Constrict: heavy damage every second turn.',title:'The ivory nightmare'}];
+{id:'tollkeeper',name:'The Tollkeeper',hp:85,attack:6,ability:'Iron Cleaver, Bone Crusher and Pay the Toll.',title:'Warrens enforcer'},
+{id:'sewer_king',name:'The Sewer King',hp:125,attack:8,ability:'Filthy Tongue, Toxic Belch and Devour.',title:'Lord of the sludge'},
+{id:'hollow_owl',name:'The Hollow Owl',hp:165,attack:10,ability:'Razor Talons, Hollow Screech and Wings of Dread.',title:'The moonlit terror'},
+{id:'pale_serpent',name:'The Pale Serpent',hp:205,attack:12,ability:'Venomous Fang, Constrict and Shedding Skin.',title:'The ivory nightmare'}];
 const currentBoss=()=>run.map?.pending==="boss"?bosses[(run.map.region-1)%bosses.length]:null;
 const blessings=[['attack',3,'Bloodlust'],['energy',1,'Royal Favour'],['block',4,'Ironhide'],['draw',1,'Quick Thinking'],['poison',3,'Plague Crown'],['heal',3,'Moss Blessing']];
 const bossArt=(b,kind)=>`assets/bosses/${b.id}_${kind}.png`;
@@ -27,7 +28,28 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const unitEl=u=>document.querySelector(`[data-unit="${u.unitId}"]`);
 function announce(text){const el=$("combat-announcement");el.textContent=text;el.classList.remove("show");void el.offsetWidth;el.classList.add("show");}
 function snapshot(){return new Map([...run.party,...run.enemies].map(u=>[u.unitId,{hp:u.hp,block:u.block,alive:u.alive}]));}
-function feedback(before){for(const u of [...run.party,...run.enemies]){const old=before.get(u.unitId),el=unitEl(u);if(!old||!el)continue;const d=u.hp-old.hp,b=u.block-old.block;if(d||b){const n=document.createElement("span");n.className="combat-float "+(d<0?"hurt":d>0?"heal":"shield");n.textContent=d?`${d>0?"+":""}${d} HP`: `${b>0?"+":""}${b} BLOCK`;el.append(n);el.classList.add(d<0?"impact":d>0?"healing":"blocking");const bar=el.querySelector(".health-fill");if(bar&&d){bar.animate([{width:`${old.hp/u.maxHp*100}%`},{width:`${u.hp/u.maxHp*100}%`}],{duration:500});}sound(d<0?"hit":d>0?"heal":"block");setTimeout(()=>{n.remove();el.classList.remove("impact","healing","blocking");},850);}if(old.alive&&!u.alive)sound("death");}}
+// Presentation only: compare actual combat values, never modify them.
+function feedback(before, effect="damage", target=null){
+ const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const sounds=new Set();
+ for(const u of [...run.party,...run.enemies]){
+  const old=before.get(u.unitId),el=unitEl(u);if(!old||!el)continue;
+  const d=u.hp-old.hp,b=u.block-old.block;
+  const special=(effect==="buff_all"&&u.team==="player"&&u.alive)||(effect==="mark"&&u===target)||(effect==="plague"&&u===target);
+  if(!d&&!b&&!special)continue;
+  const kind=effect==="rot"||effect==="plague"?"rot":effect==="random_damage"?"blast":effect==="weaken"||effect==="smoke"?"dust":effect==="mark"?"mark":effect==="buff_all"||effect==="gambit"?"rune":d<0?"slash":d>0?"mend":"guard";
+  const layer=document.createElement("span");layer.className=`rk-fx rk-fx-${kind}`;layer.setAttribute("aria-hidden","true");
+  for(let i=0;i<9;i++){const bit=document.createElement("i");bit.style.setProperty("--angle",`${i*40+12}deg`);bit.style.setProperty("--delay",`${i%3*35}ms`);layer.append(bit);}
+  (el.querySelector(".unit-symbol")||el).append(layer);
+  const numbers=[];if(d)numbers.push([`${d>0?"+":""}${d} ♥`,d<0?(kind==="rot"?"rot":"hurt"):"heal"]);if(b)numbers.push([`${b>0?"+":""}${b} ▣`,"shield"]);if(!numbers.length)numbers.push([effect==="mark"?"◎":effect==="plague"?"☠":"✦","shield"]);
+  numbers.forEach(([text,style],i)=>{const n=document.createElement("span");n.className=`combat-float ${style}`;n.style.setProperty("--float-offset",`${i*30}px`);n.textContent=text;el.append(n);setTimeout(()=>n.remove(),1100);});
+  if(!reduced){el.classList.add(d<0?"rk-recoil":"rk-pulse");if(d<=-12||kind==="blast")el.classList.add("rk-heavy");const bar=el.querySelector(".health-fill");if(bar&&d)bar.animate([{width:`${old.hp/u.maxHp*100}%`},{width:`${u.hp/u.maxHp*100}%`}],{duration:520,easing:"ease-out"});}
+  sounds.add(kind==="rot"?"rot-rich":kind==="blast"?"blast":kind==="dust"?"dust":kind==="rune"||kind==="mark"?"rune":d<0?(d<=-12?"heavy":"blade"):d>0?"mend":"guard");
+  if(b<0)sounds.add("guard");if(old.alive&&!u.alive)sounds.add(u.team==="player"?"rat-fall":"fall");
+  setTimeout(()=>{layer.remove();el.classList.remove("rk-recoil","rk-pulse","rk-heavy");},1100);
+ }
+ for(const k of sounds)sound(k);
+}
 function lockControls(){for(const id of ["save-button","load-button","restart-button"])$(id).disabled=enemyBusy||finishing;}
 
 
@@ -44,7 +66,7 @@ function loadMeta() {
 }
 function saveGame() {
   if(!run.active)return;
-  const payload = { meta, run, nextUnitId, version:"0.6.14" };
+  const payload = { meta, run, nextUnitId, version:"0.6.15" };
   localStorage.setItem("ratKingdomSave", JSON.stringify(payload));
   localStorage.setItem("ratKingdomMeta", JSON.stringify(meta));
   $("save-status").textContent = "Saved locally";
@@ -53,7 +75,7 @@ function saveGame() {
 function loadGame() {
   try {
     const saved = JSON.parse(localStorage.getItem("ratKingdomSave"));
-    if (!saved || !["0.6.13","0.6.14"].includes(saved.version)) { log("No saved expedition found."); return false; }
+    if (!saved || !["0.6.13","0.6.14","0.6.15"].includes(saved.version)) { log("No saved expedition found."); return false; }
     meta = saved.meta || meta; run = saved.run; nextUnitId = saved.nextUnitId || 1;
     if(!run.map){run.map=generateMap(Math.floor((run.chapter||0)/3)+1);run.chapter=(run.map.region-1)*3;openMap();return true;} if(run.map.phase==="map"){openMap();return true;} if(run.map.phase==="room"){renderRoom();return true;} if(run.map.phase==="market"){openMarket();return true;} if(run.map.phase==="boss-intro"){const b=currentBoss();$("boss-intro-art").src=bossArt(b,"intro");$("boss-intro-title").textContent=b.name;$("boss-intro-copy").textContent=b.ability;showScreen("boss-intro");return true;} renderCombat(); if(run.battleOver && run.result?.boss && !run.result.chosen && run.result.won){renderResults();showScreen("results");}else if(run.battleOver && alive(run.party).length){renderResults();showScreen("results");} else showScreen(run.battleOver ? "chronicle" : "combat");
     $("save-status").textContent = "Save loaded";
@@ -142,7 +164,7 @@ function statTile(k,v){return `<span class="stat-tile stat-${k}"><span class="st
 function statsMarkup(){const s=stats(),buff=run.attackBuff||0;return `<strong>GANG BUILD</strong>${statTile('hp',s.hp+'/'+s.maxHp)}${statTile('energy',s.energy)}${statTile('attack','+'+s.attack+(buff?' (+'+buff+' turn)':''))}${statTile('block','+'+s.block)}${statTile('poison','+'+s.poison)}${statTile('heal','+'+s.heal)}${statTile('draw',s.draw)}`;}
 function perkMarkup(id){return Object.entries(perks[id]||{}).map(([k,v])=>`<span class="perk-chip stat-${k}"><b>${statIcons[k]} +${v}</b> ${statLabels[k]}</span>`).join('');}
 const damageEffects=['damage','decree','random_damage','weaken','sweep','plague'];
-function effective(c,extra=0){const s=stats();return c.value+extra+(damageEffects.includes(c.effect)?s.attack+(run.attackBuff||0):['block','smoke','scramble'].includes(c.effect)?s.block:['heal','crumb'].includes(c.effect)?s.heal:0);}
+function effective(c,extra=0){const s=stats();return Math.max(0,c.value+extra+(damageEffects.includes(c.effect)?s.attack+(run.attackBuff||0)-(run.dread||0):['block','smoke','scramble'].includes(c.effect)?s.block:['heal','crumb'].includes(c.effect)?s.heal:0));}
 function cardText(c,extra=0){let t=c.effect==='buff_all'?`All damage cards deal ${c.value} extra damage this turn.`:c.text.replace(/\d+/,String(effective(c,extra)));if(c.effect==='plague')t=t.replace(/3 rot/,`${3+stats().poison} rot`);return t;}
 function renderCombat() {
   if(!run.active) return;
@@ -182,7 +204,7 @@ function unitMarkup(u,enemy) {
     <div class="unit-symbol ${(u.boss||portraits[u.id])?"illustrated-unit":""}">${portraitMarkup(u)}</div>${(u.boss||portraits[u.id])?'<button type="button" class="inspect-art" aria-label="Enlarge artwork" title="Enlarge artwork">🔍</button>':''}<div class="unit-name">${u.name}</div><div class="unit-role">${u.title||u.trait||""}</div>
     <div class="health-track"><div class="health-fill" style="width:${pct}%"></div></div>
     <div class="unit-meta"><span>♥ ${Math.max(0,u.hp)}/${u.maxHp}</span><span>${u.block?`▣ ${u.block}`:""}</span></div>
-    ${enemy?`<span class="intent">⚔ INTENDS ${enemyDamage(u)} DAMAGE</span>`:(u.poison?`<div class="unit-status">☠ ROT ${u.poison}</div>`:"")}
+    ${enemy?(u.boss?`<span class="intent boss-intent"><strong>${describe(u)[0]}</strong><small>${describe(u)[1]}</small></span>`:`<span class="intent">⚔ INTENDS ${enemyDamage(u)} DAMAGE</span>`):(u.poison?`<div class="unit-status">☠ ROT ${u.poison}</div>`:"")}
     ${!enemy?`<div class="rat-perk">${u.alive?perkMarkup(u.id):'Fallen · bonus lost'}</div>`:""}
   </div>`;
 }
@@ -192,7 +214,7 @@ function selectCard(index) {
   if(card.cost>run.energy){log("Not enough energy. The gang is running on fumes.");return;}
   choosingAttackTarget=false;
   if(card.target==="none"){playCard(index,null);return;}
-  pendingCard={...card,index};
+  sound("paper");pendingCard={...card,index};
   run.selectedCardId=card.id+"-"+index;
   renderCombat();
   log(card.target==="enemy"?`Choose an enemy for ${card.name}.`:`Choose an ally for ${card.name}.`);
@@ -211,9 +233,9 @@ function onUnitClick(id) {
   }
 }
 function playCard(index,target) {
-  if(enemyBusy||finishing)return;const before=snapshot();sound("card");
+  if(enemyBusy||finishing||run.battleOver)return;const before=snapshot();
   const c=run.hand[index]; if(!c || c.cost>run.energy) return;
-  run.energy-=c.cost;
+  sound("card-rich");run.energy-=c.cost;
   const leader=run.party.find(u=>u.leader);
   let msg="";
   const v=effective(c);
@@ -239,7 +261,7 @@ function playCard(index,target) {
     case "scramble": target.block+=v; if(target.hp<=target.maxHp/2)drawCards(1); msg=`${target.name} gains ${v} block${target.hp<=target.maxHp/2?" and you draw a card":""}.`; break;
   }
   run.discardPile.push(c); run.hand.splice(index,1); pendingCard=null; run.selectedCardId=null;
-  checkBattleEnd(); log(msg); renderCombat();feedback(before);if(c.effect==="plague")sound("poison");
+  log(msg); renderCombat();feedback(before,c.effect,target);if(c.effect==="gambit"||c.effect==="decree"||c.effect==="smoke")sound("paper");checkBattleEnd();if(run.battleOver){$("end-turn-button").disabled=true;document.querySelectorAll("[data-card-index],[data-discard]").forEach(el=>el.disabled=true);}
 }
 function dealDamage(target,amount) {
   let dmg=Math.max(0,amount);
@@ -279,15 +301,15 @@ function finishBattle(){finishing=true;lockControls();const won=alive(run.enemie
 async function enemyTurn(){
   enemyBusy=true;lockControls();renderCombat();announce("ENEMY TURN");sound("turn");await wait(850);
   for(const e of alive(run.enemies)){
-    if(e.poison){const before=snapshot();const rot=e.poison;e.poison=0;dealDamage(e,rot);renderCombat();feedback(before);await wait(450);if(!e.alive)continue;}
+    if(e.poison&&!(e.boss&&intent(e)[2]==="shed")){const before=snapshot();const rot=e.poison;e.poison=0;dealDamage(e,rot);renderCombat();feedback(before,"rot");await wait(450);if(!e.alive)continue;}
     const targets=alive(run.party);if(!targets.length)break;
     const target=targets[Math.floor(Math.random()*targets.length)];
-    log(`${e.name} attacks ${target.name}!`,"hit");unitEl(e)?.classList.add("lunge-left");sound(e.id==="crossbow_weasel"?"crossbow":"swing");await wait(350);
-    const before=snapshot();dealDamage(target,Math.max(0,enemyDamage(e)-(e.weakened?2:0)));e.weakened=false;if(e.boss&&e.id==="sewer_king"&&target.alive)target.poison=(target.poison||0)+1;if(e.boss&&e.id==="hollow_owl")run.energyDrain=1;renderCombat();feedback(before);await wait(850);
+    log(e.boss?`${e.name}: ${intent(e)[0]}!`:`${e.name} attacks ${target.name}!`,"hit");unitEl(e)?.classList.add("lunge-left");sound(e.boss?intent(e)[3]:e.id==="crossbow_weasel"?"crossbow":"swing");await wait(350);
+    const before=snapshot();const kind=e.boss?intent(e)[2]:null;if(e.boss){execute(e,run.party,run,dealDamage);}else{dealDamage(target,Math.max(0,enemyDamage(e)-(e.weakened?2:0)));e.weakened=false;}renderCombat();feedback(before,kind==="poison"||kind==="fang"?"rot":kind==="dread"?"dust":"damage");await wait(850);
   }
-  for(const u of alive(run.party)){if(u.poison){const before=snapshot();u.poison--;log(`${u.name} suffers 3 rot damage.`,"hit");sound("poison");dealDamage(u,3);renderCombat();feedback(before);await wait(850);}}
+  for(const u of alive(run.party)){if(u.poison){const before=snapshot();u.poison--;log(`${u.name} suffers 3 rot damage.`,"hit");dealDamage(u,3);renderCombat();feedback(before,"rot");await wait(850);}}
   enemyBusy=false;lockControls();if(!alive(run.party).length||!alive(run.enemies).length){checkBattleEnd();renderCombat();return;}
-  run.party.forEach(u=>{u.ap=u.maxAp;u.block=0;u.weakened=false;});run.attackBuff=0;run.turn++;run.maxEnergy=energyCapacity();run.energy=Math.max(0,run.maxEnergy-(run.energyDrain||0));run.energyDrain=0;drawCards(Math.max(0,stats().draw-run.hand.length));renderCombat();announce("YOUR TURN");sound("turn");log("Your gang regroups. Your turn.");
+  run.party.forEach(u=>{u.ap=u.maxAp;u.block=0;u.weakened=false;});run.attackBuff=0;run.dread=run.nextDread||0;run.nextDread=0;run.turn++;run.enemies.filter(e=>e.boss&&e.alive).forEach(e=>chooseIntent(e));run.maxEnergy=energyCapacity();run.energy=Math.max(0,run.maxEnergy-(run.energyDrain||0));run.energyDrain=0;drawCards(Math.max(0,stats().draw-run.hand.length));renderCombat();announce("YOUR TURN");sound("turn");log("Your gang regroups. Your turn.");
 }
 function endTurn(){if(run.battleOver||enemyBusy||finishing)return;pendingCard=null;choosingAttackTarget=false;run.selectedCardId=null;enemyTurn();}
 function showChronicle() {
@@ -330,7 +352,7 @@ function renderMarket(){
  const rest=$("market-rest");rest.innerHTML=`<img src="assets/shop/shop_campfire.png" alt="Campfire"><div><h3>Rest Area</h3><p>${run.marketRested?"Your gang is rested.":"Recover 20% maximum HP per surviving rat. Free, once per visit."}</p><p class="rest-values">${run.marketRested?"":escapeHtml(camp.detail)}</p></div><button class="button" ${run.marketRested?"disabled":""}>${run.marketRested?"Rested":"Rest by the Fire · Free"}</button>`;rest.querySelector("button").onclick=()=>{if(run.marketRested)return;camp.action();sound("heal");renderMarket();};
 }
 
-async function startMapBattle(){if(finishing)return;run.map.phase="combat";finishing=true;lockControls();run.chapter=(run.map.region-1)*3+(run.map.pending==="boss"?3:run.map.columns.findIndex(col=>col.some(n=>n.id===run.map.pending))===1?1:2);run.battleOver=false;run.result=null;run.energyDrain=0;const scale=currentBoss()?1:1+Math.min(1,Math.max(0,run.map.region-1)*.15);run.enemies=(currentBoss()?[{...currentBoss(),boss:true}]:[enemies[(run.chapter-1)%2]]).map(e=>{const t=clone(e);t.hp=t.maxHp=Math.round(t.hp*scale);t.attack=Math.round(t.attack*scale);const u=createUnit(t,"enemy");u.unitId=unitId();return u;});run.drawPile=shuffle([...run.hand,...run.drawPile,...run.discardPile]);run.hand=[];run.discardPile=[];run.turn=1;run.attackBuff=0;run.firstAttackBonus=false;run.royalDecreeUsed=false;run.selectedUnitId=null;run.selectedCardId=null;pendingCard=null;choosingAttackTarget=false;run.maxEnergy=energyCapacity();run.energy=run.maxEnergy;run.party.forEach(u=>{u.ap=u.maxAp;u.block=0;u.bonusAttack=0;});drawCards(stats().draw);battleEvents=[];const names=["A toll in blood and cheese","The Forgotten Tunnels","The Iron Gate","The Hollow Cistern","The Drowned Passage"];const title=currentBoss()?.name||names[(run.chapter-1)%names.length];$("encounter-title").textContent=title;$("encounter-eyebrow").textContent=`The Dripping Warrens · Encounter ${run.chapter}`;renderCombat();if(currentBoss()){const b=currentBoss();$("boss-intro-art").src=bossArt(b,"intro");$("boss-intro-title").textContent=b.name;$("boss-intro-copy").textContent=b.ability;run.map.phase="boss-intro";showScreen("boss-intro");finishing=false;lockControls();return;}showScreen("combat");const overlay=$("encounter-transition");overlay.querySelector("h2").textContent=`Encounter ${run.chapter}: ${title}`;overlay.hidden=false;sound("turn");await wait(2300);overlay.hidden=true;finishing=false;lockControls();renderCombat();announce("YOUR TURN");}
+async function startMapBattle(){if(finishing)return;run.map.phase="combat";finishing=true;lockControls();run.chapter=(run.map.region-1)*3+(run.map.pending==="boss"?3:run.map.columns.findIndex(col=>col.some(n=>n.id===run.map.pending))===1?1:2);run.battleOver=false;run.result=null;run.energyDrain=0;run.dread=0;run.nextDread=0;const scale=currentBoss()?1:1+Math.min(1,Math.max(0,run.map.region-1)*.15);run.enemies=(currentBoss()?[{...currentBoss(),boss:true}]:[enemies[(run.chapter-1)%2]]).map(e=>{const t=clone(e);t.hp=t.maxHp=Math.round(t.hp*scale);t.attack=Math.round(t.attack*scale);const u=createUnit(t,"enemy");u.unitId=unitId();if(u.boss)chooseIntent(u);return u;});run.drawPile=shuffle([...run.hand,...run.drawPile,...run.discardPile]);run.hand=[];run.discardPile=[];run.turn=1;run.attackBuff=0;run.firstAttackBonus=false;run.royalDecreeUsed=false;run.selectedUnitId=null;run.selectedCardId=null;pendingCard=null;choosingAttackTarget=false;run.maxEnergy=energyCapacity();run.energy=run.maxEnergy;run.party.forEach(u=>{u.ap=u.maxAp;u.block=0;u.bonusAttack=0;});drawCards(stats().draw);battleEvents=[];const names=["A toll in blood and cheese","The Forgotten Tunnels","The Iron Gate","The Hollow Cistern","The Drowned Passage"];const title=currentBoss()?.name||names[(run.chapter-1)%names.length];$("encounter-title").textContent=title;$("encounter-eyebrow").textContent=`The Dripping Warrens · Encounter ${run.chapter}`;renderCombat();if(currentBoss()){const b=currentBoss();$("boss-intro-art").src=bossArt(b,"intro");$("boss-intro-title").textContent=b.name;$("boss-intro-copy").textContent=b.ability;run.map.phase="boss-intro";showScreen("boss-intro");finishing=false;lockControls();return;}showScreen("combat");const overlay=$("encounter-transition");overlay.querySelector("h2").textContent=`Encounter ${run.chapter}: ${title}`;overlay.hidden=false;sound("turn");await wait(2300);overlay.hidden=true;finishing=false;lockControls();renderCombat();announce("YOUR TURN");}
 
 $("chronicle-back-button").addEventListener("click",()=>showScreen("menu"));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("art-preview").open&&pendingCard){pendingCard=null;run.selectedCardId=null;renderCombat();log("Card selection cancelled.");}});
