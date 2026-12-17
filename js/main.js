@@ -1,7 +1,7 @@
 import { evolutions, evolutionCost, evolve, ranks, earnExperience, canPromote, promote } from "./progression.js?v=0616";
 import { chooseIntent, intent, describe, execute } from "./boss-attacks.js?v=0615b";
 import { rooms, generateMap, reachable } from "./warrens.js?v=0614b";
-import { sound, setMusic, playEntrance } from "./audio.js?v=0616entrance";
+import { sound, setMusic, playEntrance } from "./audio.js?v=0617";
 import { leaders, recruits, cards, enemies, cardVisuals } from "./data.js";
 import { freshMeta, freshRun, createUnit } from "./state.js";
 
@@ -67,7 +67,7 @@ function loadMeta() {
 }
 function saveGame() {
   if(!run.active)return;
-  const payload = { meta, run, nextUnitId, version:"0.6.16" };
+  const payload = { meta, run, nextUnitId, version:"0.6.17" };
   localStorage.setItem("ratKingdomSave", JSON.stringify(payload));
   localStorage.setItem("ratKingdomMeta", JSON.stringify(meta));
   $("save-status").textContent = "Saved locally";
@@ -76,7 +76,7 @@ function saveGame() {
 function loadGame() {
   try {
     const saved = JSON.parse(localStorage.getItem("ratKingdomSave"));
-    if (!saved || !["0.6.13","0.6.14","0.6.15","0.6.16"].includes(saved.version)) { log("No saved expedition found."); return false; }
+    if (!saved || !["0.6.13","0.6.14","0.6.15","0.6.16","0.6.17"].includes(saved.version)) { log("No saved expedition found."); return false; }
     meta = saved.meta || meta; run = saved.run; nextUnitId = saved.nextUnitId || 1;
     if(!run.map){run.map=generateMap(Math.floor((run.chapter||0)/3)+1);run.chapter=(run.map.region-1)*3;openMap();return true;} if(run.map.phase==="map"){openMap();return true;} if(run.map.phase==="room"){renderRoom();return true;} if(run.map.phase==="market"){openMarket();return true;} if(run.map.phase==="boss-intro"){const b=currentBoss();$("boss-intro-art").src=bossArt(b,"intro");$("boss-intro-title").textContent=b.name;$("boss-intro-copy").textContent=b.ability;showScreen("boss-intro");return true;} renderCombat(); if(run.battleOver && run.result?.boss && !run.result.chosen && run.result.won){renderResults();showScreen("results");}else if(run.battleOver && alive(run.party).length){renderResults();showScreen("results");} else showScreen(run.battleOver ? "chronicle" : "combat");
     $("save-status").textContent = "Save loaded";
