@@ -1,3 +1,4 @@
+import { evolutions, evolutionCost, evolve, ranks, earnExperience, canPromote, promote } from "./progression.js?v=0616";
 import { chooseIntent, intent, describe, execute } from "./boss-attacks.js?v=0615b";
 import { rooms, generateMap, reachable } from "./warrens.js?v=0614b";
 import { sound, setMusic } from "./audio.js?v=0615b";
@@ -66,7 +67,7 @@ function loadMeta() {
 }
 function saveGame() {
   if(!run.active)return;
-  const payload = { meta, run, nextUnitId, version:"0.6.15" };
+  const payload = { meta, run, nextUnitId, version:"0.6.16" };
   localStorage.setItem("ratKingdomSave", JSON.stringify(payload));
   localStorage.setItem("ratKingdomMeta", JSON.stringify(meta));
   $("save-status").textContent = "Saved locally";
@@ -75,7 +76,7 @@ function saveGame() {
 function loadGame() {
   try {
     const saved = JSON.parse(localStorage.getItem("ratKingdomSave"));
-    if (!saved || !["0.6.13","0.6.14","0.6.15"].includes(saved.version)) { log("No saved expedition found."); return false; }
+    if (!saved || !["0.6.13","0.6.14","0.6.15","0.6.16"].includes(saved.version)) { log("No saved expedition found."); return false; }
     meta = saved.meta || meta; run = saved.run; nextUnitId = saved.nextUnitId || 1;
     if(!run.map){run.map=generateMap(Math.floor((run.chapter||0)/3)+1);run.chapter=(run.map.region-1)*3;openMap();return true;} if(run.map.phase==="map"){openMap();return true;} if(run.map.phase==="room"){renderRoom();return true;} if(run.map.phase==="market"){openMarket();return true;} if(run.map.phase==="boss-intro"){const b=currentBoss();$("boss-intro-art").src=bossArt(b,"intro");$("boss-intro-title").textContent=b.name;$("boss-intro-copy").textContent=b.ability;showScreen("boss-intro");return true;} renderCombat(); if(run.battleOver && run.result?.boss && !run.result.chosen && run.result.won){renderResults();showScreen("results");}else if(run.battleOver && alive(run.party).length){renderResults();showScreen("results");} else showScreen(run.battleOver ? "chronicle" : "combat");
     $("save-status").textContent = "Save loaded";
@@ -142,7 +143,7 @@ function beginExpedition() {
   run.hand=[]; run.maxEnergy=energyCapacity();
   run.energy=run.maxEnergy;
   drawCards(stats().draw); run.turn=1;
-  run.map=generateMap(1); run.curse=0; openMap();
+  run.map=generateMap(1); run.curse=0; openMap(); regionTransition();
   log(`${selectedLeader.name} leads ${run.party.map(x=>x.name).join(", ")} into the tunnels.`);
 }
 function shuffle(a) { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a; }
@@ -155,7 +156,7 @@ function drawCards(n) {
 function log(message, kind="normal") { run.log=message; battleEvents.unshift({message,kind}); battleEvents=battleEvents.slice(0,40); const feed=$("battle-feed"); if(feed) feed.innerHTML=battleEvents.map(e=>`<li class="event-${e.kind}">${escapeHtml(e.message)}</li>`).join(""); }
 const perks={guardian:{block:3},nibs:{attack:2},grub:{attack:4},mould:{poison:2,heal:2},squeak:{energy:1,draw:1},pretender:{draw:1},scrapper:{attack:3},tinkerer:{energy:1}};
 function alive(list){return list.filter(u=>u.alive&&u.hp>0);}
-function stats(party=run.party){const live=alive(party), st={attack:0,block:0,poison:0,heal:0,energy:3,draw:5,hp:0,maxHp:0};for(const u of live){st.hp+=u.hp;st.maxHp+=u.maxHp;for(const [k,v] of Object.entries(perks[u.id]||{}))st[k]+=v;}for(const [k,v] of Object.entries(run.blessings||{}))st[k]+=v;st.attack=Math.max(-1,st.attack-(run.curse||0));return st;}
+function stats(party=run.party){const live=alive(party), st={attack:0,block:0,poison:0,heal:0,energy:3,draw:5,hp:0,maxHp:0};for(const u of live){st.hp+=u.hp;st.maxHp+=u.maxHp;st.block+=u.promotionBlock||0;for(const [k,v] of Object.entries(perks[u.id]||{}))st[k]+=v;}for(const [k,v] of Object.entries(run.blessings||{}))st[k]+=v;st.attack=Math.max(-1,st.attack-(run.curse||0));return st;}
 function energyCapacity(){return stats().energy;}
 function perkText(id){return Object.entries(perks[id]||{}).map(([k,v])=>`+${v} ${{attack:'card damage',block:'block',poison:'rot damage',heal:'healing',energy:'energy per turn',draw:'hand size'}[k]}`).join(' · ');}
 const statLabels={hp:'Health',energy:'Energy / turn',attack:'Card damage',block:'Block',poison:'Rot damage',heal:'Healing',draw:'Hand size'};
@@ -165,7 +166,7 @@ function statsMarkup(){const s=stats(),buff=run.attackBuff||0;return `<strong>GA
 function perkMarkup(id){return Object.entries(perks[id]||{}).map(([k,v])=>`<span class="perk-chip stat-${k}"><b>${statIcons[k]} +${v}</b> ${statLabels[k]}</span>`).join('');}
 const damageEffects=['damage','decree','random_damage','weaken','sweep','plague'];
 function effective(c,extra=0){const s=stats();return Math.max(0,c.value+extra+(damageEffects.includes(c.effect)?s.attack+(run.attackBuff||0)-(run.dread||0):['block','smoke','scramble'].includes(c.effect)?s.block:['heal','crumb'].includes(c.effect)?s.heal:0));}
-function cardText(c,extra=0){let t=c.effect==='buff_all'?`All damage cards deal ${c.value} extra damage this turn.`:c.text.replace(/\d+/,String(effective(c,extra)));if(c.effect==='plague')t=t.replace(/3 rot/,`${3+stats().poison} rot`);return t;}
+function cardText(c,extra=0){let t=c.effect==='buff_all'?`All damage cards deal ${c.value} extra damage this turn.`:c.text.replace(/\d+/,String(effective(c,extra)));if(c.effect==='plague')t=t.replace(/\d+ rot/,`${3+(c.extraRot||0)+stats().poison} rot`);return t;}
 function renderCombat() {
   if(!run.active) return;
   $("cheese-count").textContent=run.resources.cheese;
@@ -256,10 +257,11 @@ function playCard(index,target) {
     case "sweep": alive(run.enemies).slice().forEach(e=>dealDamage(e,v)); msg=`Tunnel Rush hits every enemy for ${v}.`; break;
     case "smoke": alive(run.party).forEach(u=>u.block+=v); drawCards(1); msg=`Every ally gains ${v} block. You draw a card.`; break;
     case "gambit": {const boss=run.party.find(u=>u.leader&&u.alive);drawCards(2);if(boss){const loss=Math.min(boss.hp,v);boss.hp-=loss;if(boss.hp===0){boss.alive=false;onRatDeath(boss);}msg=`Your leader pays ${loss} health to draw two cards.`;}else{msg="Draw two cards. Your fallen leader pays no health.";}break;}
-    case "plague": dealDamage(target,v); target.poison=3+stats().poison; msg=`${target.name} takes ${v} damage and is infected with rot.`; break;
+    case "plague": dealDamage(target,v); target.poison=3+(c.extraRot||0)+stats().poison; msg=`${target.name} takes ${v} damage and is infected with rot.`; break;
     case "mark": target.marked=v; msg=`${target.name} is marked. The next strike deals ${v} extra damage.`; break;
     case "scramble": target.block+=v; if(target.hp<=target.maxHp/2)drawCards(1); msg=`${target.name} gains ${v} block${target.hp<=target.maxHp/2?" and you draw a card":""}.`; break;
   }
+  if(c.extraGuard)alive(run.party).forEach(u=>u.block+=c.extraGuard);
   run.discardPile.push(c); run.hand.splice(index,1); pendingCard=null; run.selectedCardId=null;
   log(msg); renderCombat();feedback(before,c.effect,target);if(c.effect==="gambit"||c.effect==="decree"||c.effect==="smoke")sound("paper");checkBattleEnd();if(run.battleOver){$("end-turn-button").disabled=true;document.querySelectorAll("[data-card-index],[data-discard]").forEach(el=>el.disabled=true);}
 }
@@ -279,13 +281,13 @@ function onRatDeath(rat) {
   });
 }
 function enemyDamage(e){return e.attack+(e.boss&&((e.id==='tollkeeper'&&run.turn%3===0)||(e.id==='pale_serpent'&&run.turn%2===0))?Math.ceil(e.attack/2):0);}
-function renderResults(){const r=run.result;if(!r)return;const b=r.boss;const ordinary=r.won&&!b;$("screen-results").classList.toggle("ordinary-victory",ordinary);if(ordinary&&!r.victoryArt)r.victoryArt=1+Math.floor(Math.random()*3);$("result-title").textContent=r.won?(b?'BOSS VANQUISHED':'The tunnel is yours'):'A very short reign';$("result-copy").textContent=r.won?`${b?b.name+' has fallen. ':''}All enemies defeated in ${run.turn} turns.`:'Your gang has fallen. The Chronicle remembers.';$("result-details").innerHTML=r.won?`<div class="victory-layout ${b?'with-boss':'with-victory-art'}">${b?`<img class="victory-boss" src="${bossArt(b,'intro')}" alt="${b.name}">`:`<img class="victory-scene" src="assets/encounters/victory_0${r.victoryArt}.png" alt="">`}<div><h3>Rewards collected</h3><div class="reward-grid">${[['🧀','Cheese',r.cheese],['⚙','Scrap',r.scrap],['☘','Spores',r.spores]].map(([i,n,v])=>`<div><b>${i} +${v}</b><span>${n}</span></div>`).join('')}</div><h3>Gang condition · ${r.recovery}% recovery</h3>${run.party.map(u=>`<div class="result-rat">${portraitMarkup(u)}<div><strong>${u.name}</strong><span>${u.hp}/${u.maxHp} HP</span><div class="health-track"><div class="health-fill" style="width:${u.hp/u.maxHp*100}%"></div></div></div></div>`).join('')}</div></div>${b?`<h3>Choose one permanent blessing</h3><div class="reward-grid">${r.choices.map(([k,v,n])=>`<button class="blessing" data-blessing="${k}" ${r.chosen?'disabled':''}><strong>${n}</strong><b>+${v} ${statLabels[k]}</b>${r.chosen===k?' ✓':''}</button>`).join('')}</div>`:''}`:'';$("continue-results-button").textContent=r.won?'Continue to the Map':'View Chronicle';$("continue-results-button").disabled=!!(b&&r.won&&!r.chosen);document.querySelectorAll('[data-blessing]').forEach(el=>el.onclick=()=>{if(r.chosen)return;const [k,v]=r.choices.find(x=>x[0]===el.dataset.blessing);run.blessings??={};run.blessings[k]=(run.blessings[k]||0)+v;r.chosen=k;renderResults();});}
+function renderResults(){const r=run.result;if(!r)return;const b=r.boss;const ordinary=r.won&&!b;$("screen-results").classList.toggle("ordinary-victory",ordinary);if(ordinary&&!r.victoryArt)r.victoryArt=1+Math.floor(Math.random()*3);$("result-title").textContent=r.won?(b?'BOSS VANQUISHED':'The tunnel is yours'):'A very short reign';$("result-copy").textContent=r.won?`${b?b.name+' has fallen. ':''}All enemies defeated in ${run.turn} turns.`:'Your gang has fallen. The Chronicle remembers.';$("result-details").innerHTML=r.won?`<div class="victory-layout ${b?'with-boss':'with-victory-art'}">${b?`<img class="victory-boss" src="${bossArt(b,'intro')}" alt="${b.name}">`:`<img class="victory-scene" src="assets/encounters/victory_0${r.victoryArt}.png" alt="">`}<div><h3>Rewards collected</h3><div class="reward-grid">${[['🧀','Cheese',r.cheese],['⚙','Scrap',r.scrap],['☘','Spores',r.spores]].map(([i,n,v])=>`<div><b>${i} +${v}</b><span>${n}</span></div>`).join('')}</div><h3>Gang condition · ${r.recovery}% recovery</h3>${run.party.map(u=>`<div class="result-rat">${portraitMarkup(u)}<div><strong>${u.name}</strong><span>${u.hp}/${u.maxHp} HP</span><div class="health-track"><div class="health-fill" style="width:${u.hp/u.maxHp*100}%"></div></div></div></div>`).join('')}</div></div>${b?`<h3>Choose one permanent blessing</h3><div class="reward-grid">${r.choices.map(([k,v,n])=>`<button class="blessing" data-blessing="${k}" ${r.chosen?'disabled':''}><strong>${n}</strong><b>+${v} ${statLabels[k]}</b>${r.chosen===k?' ✓':''}</button>`).join('')}</div>`:''}`:'';$("continue-results-button").textContent=r.won?'Continue to the Map':'View Chronicle';$("continue-results-button").disabled=!!(b&&r.won&&!r.chosen);document.querySelectorAll('[data-blessing]').forEach(el=>el.onclick=()=>{if(r.chosen)return;const [k,v]=r.choices.find(x=>x[0]===el.dataset.blessing);run.blessings??={};run.blessings[k]=(run.blessings[k]||0)+v;r.chosen=k;renderResults();});renderPromotions();}
 function checkBattleEnd() {
   if(run.battleOver)return;
   if(!alive(run.enemies).length) {
     const b=currentBoss(), recovery=b?50:20;const cheese=b?20:5,scrap=(b?10:3)+(run.party.some(u=>u.id==='nibs'&&u.alive)?2:0),spores=b?5:2;
     run.battleOver=true;if(b)run.curse=0;run.resources.cheese+=cheese;run.resources.scrap+=scrap;run.resources.spores+=spores;alive(run.party).forEach(u=>u.hp=Math.min(u.maxHp,u.hp+Math.ceil(u.maxHp*recovery/100)));run.marketRested=false;run.marketOffers=null;run.marketSold=[];
-    run.result={won:true,boss:b,cheese,scrap,spores,recovery,choices:b?shuffle([...blessings]).slice(0,3):[],chosen:null};addChronicle(b?b.name+' vanquished':'Encounter won',`Encounter ${run.chapter} completed in ${run.turn} turns.`);renderResults();
+    earnExperience(run.party);run.result={won:true,boss:b,cheese,scrap,spores,recovery,choices:b?shuffle([...blessings]).slice(0,3):[],chosen:null};addChronicle(b?b.name+' vanquished':'Encounter won',`Encounter ${run.chapter} completed in ${run.turn} turns.`);renderResults();
     finishBattle();
   } else if(!alive(run.party).length) {
     run.battleOver=true;
@@ -345,10 +347,11 @@ function renderMarket(){
  for(const t of recruits.filter(t=>!run.party.some(u=>u.id===t.id)&&!run.fallenIds?.includes(t.id)))offer(`Recruit ${t.name} · 🧀 10`,"cheese",10,()=>{const u=createUnit(t,"player");u.unitId=unitId();run.party=run.party.filter(r=>r.alive);run.party.push(u);},alive(run.party).length<5,`cards/${portraits[t.id]}`,`${t.title} · +${t.hp} gang HP\n${perkText(t.id)}${t.id==='nibs'?' · +2 scrap after victory':''}`);
  const deck=[...run.hand,...run.drawPile,...run.discardPile];
  for(const c of deck.filter((c,i)=>deck.findIndex(d=>d.id===c.id)===i&&["damage","block","heal","sweep","random_damage","crumb"].includes(c.effect)))offer(`Upgrade ${c.name} (+2) · ⚙ 4`,"scrap",4,()=>{for(const d of deck.filter(d=>d.id===c.id)){d.value+=2;d.text=d.text.replace(/\d+/,String(d.value));}},true,"weapon_upgrade",`${cardText(c)} → ${cardText(c,2)} · Energy ${c.cost}`);
- offer("Buy Rot & Plague · ☘ 4","spores",4,()=>run.drawPile.push(clone(cards.plague_bite)),true,"magic_card",`${cardText(cards.plague_bite)} · Energy ${cards.plague_bite.cost}`);
+ offer("Buy Rot & Plague · ☘ 4","spores",4,()=>run.drawPile.push(run.evolved?.plague_bite!==undefined?evolve(cards.plague_bite,run.evolved.plague_bite):clone(cards.plague_bite)),true,"magic_card",`${cardText(cards.plague_bite)} · Energy ${cards.plague_bite.cost}`);
  offer("Campfire: recover 20% HP",null,0,()=>{run.marketRested=true;alive(run.party).forEach(u=>u.hp=Math.min(u.maxHp,u.hp+Math.ceil(u.maxHp*.2)));},!run.marketRested,"campfire",alive(run.party).map(u=>hp(u,Math.ceil(u.maxHp*.2))).join(" · "));
  const camp=offers.pop();if(!run.marketOffers){const available=offers.filter(o=>o.allowed);const recruit=shuffle(available.filter(o=>o.label.startsWith("Recruit ")))[0];run.marketOffers=[...(recruit?[recruit]:[]),...shuffle(available.filter(o=>o!==recruit)).slice(0,recruit?3:4)].map(o=>o.label);run.marketSold=[];}
  for(const label of run.marketOffers){const o=[...offers,camp].find(x=>x.label===label);const sold=run.marketSold.includes(label);const tile=document.createElement("article");tile.className="market-tile";const art=document.createElement("img");const recruit=recruits.find(t=>label.startsWith("Recruit "+t.name));const fallback=recruit?`cards/${portraits[recruit.id]}`:label.includes("Heal")?"healing_potion":label.includes("maximum")?"health_upgrade":label.includes("Cleanse")?"mystic_spores":label.includes("Upgrade")?"weapon_upgrade":"magic_card";const path=o?.art||fallback;tile.dataset.kind=recruit?"recruit":path;art.src="assets/"+(path.startsWith("cards/")?path:`shop/shop_${path}.png`);art.alt="";const title=document.createElement("h3");title.textContent=label.split(" · ")[0];const detail=document.createElement("p");detail.textContent=sold?"SOLD":o?.detail||"Unavailable";const btn=document.createElement("button");btn.className="button";btn.textContent=sold?"SOLD":o?`${recruit?"Recruit":"Purchase"} · ${o.cost} ${o.key}`:"Unavailable";btn.disabled=sold||!o||!o.allowed||(o.key&&r[o.key]<o.cost);btn.onclick=()=>{if(btn.disabled)return;if(o.key)r[o.key]-=o.cost;o.action();sound(recruit?"victory":"heal");run.marketSold.push(label);renderMarket();};const tag=document.createElement("div");tag.className="market-tag";tag.textContent=recruit?"NEW RECRUIT":({healing_potion:"HEALING",health_upgrade:"VITALITY",weapon_upgrade:"CARD UPGRADE",mystic_spores:"CLEANSING",magic_card:"ARCANE CARD"}[path]||"OFFER");tile.append(tag,art,title,detail,btn);stock.append(tile);}
+ renderEvolutions(deck);
  const rest=$("market-rest");rest.innerHTML=`<img src="assets/shop/shop_campfire.png" alt="Campfire"><div><h3>Rest Area</h3><p>${run.marketRested?"Your gang is rested.":"Recover 20% maximum HP per surviving rat. Free, once per visit."}</p><p class="rest-values">${run.marketRested?"":escapeHtml(camp.detail)}</p></div><button class="button" ${run.marketRested?"disabled":""}>${run.marketRested?"Rested":"Rest by the Fire · Free"}</button>`;rest.querySelector("button").onclick=()=>{if(run.marketRested)return;camp.action();sound("heal");renderMarket();};
 }
 
@@ -407,5 +410,9 @@ if(type==='shrine'){if(bad){run.curse=1;m.outcome='Curse: -1 card damage until t
 if(type==='camp'){heal(.2);m.outcome='Your gang recovers 20% maximum HP.';}
 if(type==='mushroom'){if(mode==='safe'){run.resources.spores+=3;m.outcome='You gain 3 spores.';}else if(bad){hurt(3);run.curse=1;m.outcome="Poisonous spores: lose up to 3 HP per rat and suffer -1 card damage until the boss falls.";}else{run.resources.spores+=8;heal(.1);m.outcome="Medicinal mushrooms: 8 spores and 10% maximum HP recovered.";}}
 if(type==='mystery'){if(mode==='safe'){run.resources.scrap+=2;m.outcome="You gain 2 scrap.";}else if(!bad){run.resources.scrap+=6;m.outcome="You gain 6 scrap.";}else{const loss=Math.min(3,run.resources.cheese);run.resources.cheese-=loss;m.outcome='You lose '+loss+' cheese.';}}renderRoom();}
-function completeRoom(){const m=run.map;if(!m.pending)return;m.current=m.pending;m.visited.push(m.pending);m.pending=null;m.outcome=null;if(m.current==='boss')run.map=generateMap(m.region+1);openMap();}
+function completeRoom(){const m=run.map;if(!m.pending)return;m.current=m.pending;m.visited.push(m.pending);m.pending=null;m.outcome=null;const nextRegion=m.current==='boss';if(nextRegion)run.map=generateMap(m.region+1);openMap();if(nextRegion)regionTransition();}
 $('room-continue').onclick=completeRoom;$('market-next').onclick=completeRoom;
+
+function regionTransition(){const el=$("region-transition"),region=run.map.region;el.querySelector("h2").textContent=["I","II","III","IV"][region-1]||String(region);el.querySelector("h3").textContent=`Region ${region}`;el.querySelector("p").textContent=["Every kingdom begins beneath the dirt.","Deeper into the darkness.","Not all shadows are empty.","The crown awaits the worthy."][(region-1)%4];el.showModal();sound("turn");const timer=setTimeout(()=>{if(el.open)el.close();},3000);el.onclose=()=>clearTimeout(timer);el.onclick=()=>el.close();}
+function renderPromotions(){if(!run.result?.won)return;const panel=document.createElement("section");panel.className="progression-panel";panel.innerHTML='<h3>Rat experience</h3>';for(const u of run.party.filter(u=>u.alive)){const row=document.createElement("div");row.className="progression-row";row.innerHTML=`<strong>${escapeHtml(u.name)} · ${ranks[u.rank||0]}</strong><span>XP ${u.xp||0} / ${Math.min(15,5*((u.rank||0)+1))}</span>`;if(canPromote(u)){for(const [choice,label] of [["block","Iron Hide · +2 gang block"],["health","Hard to Kill · +5 maximum HP"]]){const btn=document.createElement("button");btn.className="button";btn.textContent=label;btn.onclick=()=>{if(promote(u,choice))renderResults();};row.append(btn);}}panel.append(row);}$("result-details").append(panel);if(run.party.some(canPromote))$("continue-results-button").disabled=true;}
+function renderEvolutions(deck){const panel=$("market-evolutions");panel.replaceChildren();const heading=document.createElement("h3");heading.textContent="Card evolution · 6 scrap";panel.append(heading);for(const c of deck.filter((c,i)=>evolutions[c.id]&&deck.findIndex(d=>d.id===c.id)===i)){const row=document.createElement("div");row.className="progression-row";const title=document.createElement("strong");title.textContent=c.name;row.append(title);if(c.evolution!==undefined||run.evolved?.[c.id]!==undefined){row.append(document.createTextNode("Evolved"));}else for(let i=0;i<2;i++){const next=evolve(c,i),btn=document.createElement("button");btn.className="button";btn.textContent=`${next.name} · ${cardText(c)} → ${cardText(next)} · Energy ${c.cost} → ${next.cost}`;btn.disabled=run.resources.scrap<evolutionCost;btn.onclick=()=>{if(run.resources.scrap<evolutionCost||run.evolved?.[c.id]!==undefined)return;run.resources.scrap-=evolutionCost;run.evolved??={};run.evolved[c.id]=i;for(const d of deck.filter(d=>d.id===c.id))Object.assign(d,evolve(d,i));sound("heal");renderMarket();};row.append(btn);}panel.append(row);}}
