@@ -1,7 +1,7 @@
 import { evolutions, evolutionCost, evolve, ranks, earnExperience, canPromote, promote } from "./progression.js?v=0616";
 import { chooseIntent, intent, describe, execute } from "./boss-attacks.js?v=0615b";
 import { rooms, generateMap, reachable } from "./warrens.js?v=0614b";
-import { sound, setMusic, playEntrance } from "./audio.js?v=0617";
+import { sound, setMusic, playEntrance, stopEntrance, bossIntensity } from "./audio.js?v=0618final";
 import { leaders, recruits, cards, enemies, cardVisuals } from "./data.js";
 import { freshMeta, freshRun, createUnit } from "./state.js";
 
@@ -56,7 +56,8 @@ function lockControls(){for(const id of ["save-button","load-button","restart-bu
 
 const screens = ["menu","leaders","recruit","combat","results","chronicle","market","boss-intro","map","room"];
 function showScreen(name) {
-  setMusic(name === "combat" ? (run.battleOver ? "silent" : "battle") : name === "market" ? "market" : ["results","boss-intro"].includes(name) ? "silent" : "menu");
+  if(name!=="results")for(const k of ["result_victory","result_boss","result_defeat"])stopEntrance(k);
+  setMusic(name === "combat" ? (run.battleOver ? "silent" : (currentBoss()?.id||"battle")) : name === "market" ? "market" : ["results","boss-intro"].includes(name) ? "silent" : "menu");
   $("combat-announcement").classList.remove("show");
   screens.forEach(s => $(`screen-${s}`).classList.toggle("active", s === name));
 }
@@ -67,7 +68,7 @@ function loadMeta() {
 }
 function saveGame() {
   if(!run.active)return;
-  const payload = { meta, run, nextUnitId, version:"0.6.17" };
+  const payload = { meta, run, nextUnitId, version:"0.6.18" };
   localStorage.setItem("ratKingdomSave", JSON.stringify(payload));
   localStorage.setItem("ratKingdomMeta", JSON.stringify(meta));
   $("save-status").textContent = "Saved locally";
@@ -76,7 +77,7 @@ function saveGame() {
 function loadGame() {
   try {
     const saved = JSON.parse(localStorage.getItem("ratKingdomSave"));
-    if (!saved || !["0.6.13","0.6.14","0.6.15","0.6.16","0.6.17"].includes(saved.version)) { log("No saved expedition found."); return false; }
+    if (!saved || !["0.6.13","0.6.14","0.6.15","0.6.16","0.6.17","0.6.18"].includes(saved.version)) { log("No saved expedition found."); return false; }
     meta = saved.meta || meta; run = saved.run; nextUnitId = saved.nextUnitId || 1;
     if(!run.map){run.map=generateMap(Math.floor((run.chapter||0)/3)+1);run.chapter=(run.map.region-1)*3;openMap();return true;} if(run.map.phase==="map"){openMap();return true;} if(run.map.phase==="room"){renderRoom();return true;} if(run.map.phase==="market"){openMarket();return true;} if(run.map.phase==="boss-intro"){const b=currentBoss();$("boss-intro-art").src=bossArt(b,"intro");$("boss-intro-title").textContent=b.name;$("boss-intro-copy").textContent=b.ability;showScreen("boss-intro");return true;} renderCombat(); if(run.battleOver && run.result?.boss && !run.result.chosen && run.result.won){renderResults();showScreen("results");}else if(run.battleOver && alive(run.party).length){renderResults();showScreen("results");} else showScreen(run.battleOver ? "chronicle" : "combat");
     $("save-status").textContent = "Save loaded";
@@ -169,6 +170,7 @@ function effective(c,extra=0){const s=stats();return Math.max(0,c.value+extra+(d
 function cardText(c,extra=0){let t=c.effect==='buff_all'?`All damage cards deal ${c.value} extra damage this turn.`:c.text.replace(/\d+/,String(effective(c,extra)));if(c.effect==='plague')t=t.replace(/\d+ rot/,`${3+(c.extraRot||0)+stats().poison} rot`);return t;}
 function renderCombat() {
   if(!run.active) return;
+  const boss=run.enemies.find(e=>e.boss);bossIntensity(!!boss&&boss.hp/boss.maxHp<=.25);
   $("cheese-count").textContent=run.resources.cheese;
   $("scrap-count").textContent=run.resources.scrap;
   $("spore-count").textContent=run.resources.spores;
@@ -299,7 +301,7 @@ function checkBattleEnd() {
     finishBattle();
   }
 }
-function finishBattle(){finishing=true;lockControls();const won=alive(run.enemies).length===0;announce(won?"VICTORY":"DEFEAT");setMusic("silent");sound(won?(currentBoss()?"boss-victory":"victory"):"defeat");setTimeout(()=>{finishing=false;lockControls();showScreen("results");},1600);}
+function finishBattle(){finishing=true;lockControls();const won=alive(run.enemies).length===0;announce(won?"VICTORY":"DEFEAT");setMusic("silent");setTimeout(()=>{finishing=false;lockControls();showScreen("results");playEntrance(won?(currentBoss()?"result_boss":"result_victory"):"result_defeat");if(won)sound("reward");},1600);}
 async function enemyTurn(){
   enemyBusy=true;lockControls();renderCombat();announce("ENEMY TURN");sound("turn");await wait(850);
   for(const e of alive(run.enemies)){
@@ -333,7 +335,7 @@ $("end-turn-button").addEventListener("click",endTurn);
 $("continue-results-button").addEventListener("click",()=>{if(!alive(run.party).length)showChronicle();else completeRoom();});
 let forgeSelected=null;
 function marketTab(evolution){$("market-rest").hidden=evolution;$("market-stock").hidden=evolution;$("market-evolutions").hidden=!evolution;$("market-tab-wares").setAttribute("aria-pressed",String(!evolution));$("market-tab-evolution").setAttribute("aria-pressed",String(evolution));}
-$("market-tab-wares").onclick=()=>marketTab(false);$("market-tab-evolution").onclick=()=>marketTab(true);
+$("market-tab-wares").onclick=()=>{sound("guard");marketTab(false);};$("market-tab-evolution").onclick=()=>{sound("guard");marketTab(true);};
 function openMarket(){forgeSelected=null;marketTab(false);run.map.phase="market";showScreen("market");renderMarket();}
 function renderMarket(){
  $("boss-warning").textContent=run.map?.pending&&reachable({...run.map,current:run.map.pending}).includes("boss")?"BOSS ENCOUNTER AHEAD · Prepare your gang":"";
@@ -363,7 +365,7 @@ async function startMapBattle(){if(finishing)return;run.map.phase="combat";finis
 $("chronicle-back-button").addEventListener("click",()=>showScreen("menu"));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("art-preview").open&&pendingCard){pendingCard=null;run.selectedCardId=null;renderCombat();log("Card selection cancelled.");}});
 
-$("face-boss").onclick=async()=>{if(finishing)return;finishing=true;lockControls();run.map.phase="combat";showScreen("combat");setMusic("silent");renderCombat();const overlay=$("encounter-transition");overlay.querySelector("h2").textContent=currentBoss().name;overlay.hidden=false;playEntrance("boss");await wait(2500);overlay.hidden=true;setMusic("battle");finishing=false;lockControls();renderCombat();announce("BOSS BATTLE");};
+$("face-boss").onclick=async()=>{if(finishing)return;finishing=true;lockControls();run.map.phase="combat";showScreen("combat");setMusic("silent");renderCombat();const overlay=$("encounter-transition");overlay.querySelector("h2").textContent=currentBoss().name;overlay.hidden=false;playEntrance("boss");await wait(2500);overlay.hidden=true;setMusic(currentBoss().id);finishing=false;lockControls();renderCombat();announce("BOSS BATTLE");};
 showScreen("menu");
 window.ratKingdomReady = true;
 
@@ -417,8 +419,8 @@ if(type==='mystery'){if(mode==='safe'){run.resources.scrap+=2;m.outcome="You gai
 function completeRoom(){const m=run.map;if(!m.pending)return;m.current=m.pending;m.visited.push(m.pending);m.pending=null;m.outcome=null;const nextRegion=m.current==='boss';if(nextRegion)run.map=generateMap(m.region+1);openMap();if(nextRegion)regionTransition();}
 $('room-continue').onclick=completeRoom;$('market-next').onclick=completeRoom;
 
-function regionTransition(){const el=$("region-transition"),region=run.map.region;el.querySelector("h2").textContent=["I","II","III","IV"][region-1]||String(region);el.querySelector("h3").textContent=`Region ${region}`;el.querySelector("p").textContent=["Every kingdom begins beneath the dirt.","Deeper into the darkness.","Not all shadows are empty.","The crown awaits the worthy."][(region-1)%4];el.showModal();sound("turn");const timer=setTimeout(()=>{if(el.open)el.close();},3000);el.onclose=()=>clearTimeout(timer);el.onclick=()=>el.close();}
-function renderPromotions(){if(!run.result?.won)return;const panel=document.createElement("section");panel.className="progression-panel";panel.innerHTML='<h3>Rat experience</h3>';for(const u of run.party.filter(u=>u.alive)){const row=document.createElement("div");row.className="progression-row";row.innerHTML=`<strong>${escapeHtml(u.name)} · ${ranks[u.rank||0]}</strong><span>XP ${u.xp||0} / ${Math.min(15,5*((u.rank||0)+1))}</span>`;if(canPromote(u)){for(const [choice,label] of [["block","Iron Hide · +2 gang block"],["health","Hard to Kill · +5 maximum HP"]]){const btn=document.createElement("button");btn.className="button";btn.textContent=label;btn.onclick=()=>{if(promote(u,choice))renderResults();};row.append(btn);}}panel.append(row);}$("result-details").append(panel);if(run.party.some(canPromote))$("continue-results-button").disabled=true;}
+function regionTransition(){const el=$("region-transition"),region=run.map.region;el.querySelector("h2").textContent=["I","II","III","IV"][region-1]||String(region);el.querySelector("h3").textContent=`Region ${region}`;el.querySelector("p").textContent=["Every kingdom begins beneath the dirt.","Deeper into the darkness.","Not all shadows are empty.","The crown awaits the worthy."][(region-1)%4];el.showModal();if(region===1){setMusic("silent");playEntrance("expedition");}else sound("turn");const timer=setTimeout(()=>{if(el.open)el.close();},3000);el.onclose=()=>{clearTimeout(timer);if(region===1){stopEntrance("expedition");setMusic("menu");}};el.onclick=()=>el.close();}
+function renderPromotions(){if(!run.result?.won)return;const panel=document.createElement("section");panel.className="progression-panel";panel.innerHTML='<h3>Rat experience</h3>';for(const u of run.party.filter(u=>u.alive)){const row=document.createElement("div");row.className="progression-row";row.innerHTML=`<strong>${escapeHtml(u.name)} · ${ranks[u.rank||0]}</strong><span>XP ${u.xp||0} / ${Math.min(15,5*((u.rank||0)+1))}</span>`;if(canPromote(u)){for(const [choice,label] of [["block","Iron Hide · +2 gang block"],["health","Hard to Kill · +5 maximum HP"]]){const btn=document.createElement("button");btn.className="button";btn.textContent=label;btn.onclick=()=>{if(promote(u,choice)){sound("promotion");renderResults();}};row.append(btn);}}panel.append(row);}$("result-details").append(panel);if(run.party.some(canPromote))$("continue-results-button").disabled=true;}
 function renderEvolutions(deck){
  const panel=$("market-evolutions");panel.replaceChildren();
  const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;};

@@ -743,3 +743,17 @@ body:has(#screen-market.active) .app-shell{width:min(1600px,calc(100% - 32px));m
 @media(max-width:700px){#screen-market .market-tabs{grid-template-columns:1fr;gap:8px}.forge-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.forge-options{grid-template-columns:1fr}.forge-base{justify-content:flex-start}}@media(prefers-reduced-motion:reduce){.forge-celebration.striking img{animation:none}}
 
 @media (prefers-reduced-motion: reduce){#encounter-transition:not([hidden]){animation:none;}}
+
+/* Matching illustrated market navigation */
+#screen-market .market-tabs{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}
+#screen-market .market-tabs button:is(#market-tab-wares,#market-tab-evolution){display:flex;align-items:center;text-align:left;gap:12px;padding:6px 12px 6px 6px;min-height:76px;background:linear-gradient(100deg,#513823,#2b2018);color:#ffe1a8;border:2px solid #9d8153;box-shadow:none;transition:transform .18s,filter .18s;cursor:pointer}
+#screen-market .market-tabs button img{width:clamp(80px,12vw,145px);height:64px;object-fit:cover}
+#screen-market .market-tabs button span{display:grid;gap:4px}#screen-market .market-tabs button strong{font-size:clamp(18px,2vw,25px)}#screen-market .market-tabs button small{font-size:14px;font-weight:normal}
+#screen-market .market-tabs button[aria-pressed=true]{border-color:#ffe0a0;box-shadow:inset 0 0 12px #b58b4266}
+#screen-market .market-tabs button[aria-pressed=true] strong::after{content:' ◆';color:#f4cb7e;font-size:.65em}
+#screen-market .market-tabs button[aria-pressed=false]{animation:market-glow 3s infinite}
+#screen-market .market-tabs button:hover,#screen-market .market-tabs button:focus-visible{filter:brightness(1.22);transform:translateY(-2px);outline:1px solid #ffe0a0}
+#screen-market .market-tabs button:active{filter:brightness(1.5);transform:none}
+@keyframes market-glow{0%,100%{box-shadow:0 0 2px #b78a45}50%{box-shadow:0 0 13px #e6b85c99;border-color:#e6b85c}}
+@media(max-width:700px){#screen-market .market-tabs{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#screen-market .market-tabs button{animation:none!important;transition:none!important;transform:none!important}#screen-market .market-tabs button[aria-pressed=false]{border-color:#c5a16a}}

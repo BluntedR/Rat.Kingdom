@@ -1,17 +1,21 @@
 let ctx, fx, music;
 const soundtrack=new Audio("assets/audio/warrens-waltz.ogg");soundtrack.loop=true;soundtrack.preload="auto";
 const marketTrack=new Audio("assets/audio/market.ogg");marketTrack.loop=true;let mode="menu";let unlocked=false;
-function syncMusic(){const wanted=mode==="silent"?null:mode==="market"?marketTrack:soundtrack;for(const a of [soundtrack,marketTrack]){if(a!==wanted){a.pause();a.currentTime=0;}else if(unlocked&&a.paused)a.play().catch(()=>{});}}
-export function setMusic(next){if(next===mode)return;mode=next;syncMusic();}
+const bossTracks=Object.fromEntries(["tollkeeper","sewer_king","hollow_owl","pale_serpent"].map(k=>{const a=new Audio(`assets/audio/boss_${k}.ogg`);a.loop=true;return [k,a];}));
+let intense=false;
+export function bossIntensity(next){intense=next;update();}
+function syncMusic(){const wanted=mode==="silent"?null:mode==="market"?marketTrack:bossTracks[mode]||soundtrack;for(const a of [soundtrack,marketTrack,...Object.values(bossTracks)]){if(a!==wanted){a.pause();a.currentTime=0;}else if(unlocked&&a.paused)a.play().catch(()=>{});}}
+export function setMusic(next){if(next===mode)return;mode=next;intense=false;update();syncMusic();}
 const settings={fx:0.55,music:0.2,mute:false};
 function init(){if(!ctx){ctx=new AudioContext();fx=ctx.createGain();music=ctx.createGain();fx.connect(ctx.destination);music.connect(ctx.destination);update();}if(ctx.state==='suspended')ctx.resume().catch(()=>{});unlocked=true;syncMusic();}
-const entrances = Object.fromEntries(["battle","elite","boss","tollkeeper","sewer_king","hollow_owl","pale_serpent"].map(k=>{const a=new Audio(`assets/audio/entrance_${k}.ogg`);a.preload="auto";return [k,a];}));
+const entrances = Object.fromEntries(["result_victory","result_boss","result_defeat","expedition","battle","elite","boss","tollkeeper","sewer_king","hollow_owl","pale_serpent"].map(k=>{const a=new Audio(`assets/audio/${k.startsWith("result_")?k:"entrance_"+k}.ogg`);a.preload="auto";return [k,a];}));
+export function stopEntrance(k){const a=entrances[k];if(a){a.pause();a.currentTime=0;}}
 export function playEntrance(k){const a=entrances[k];if(!a)return;for(const clip of Object.values(entrances)){clip.pause();clip.currentTime=0;}a.volume=settings.mute?0:settings.fx;a.play().catch(()=>{});}
-function update(){for(const a of Object.values(entrances))a.volume=settings.mute?0:settings.fx;soundtrack.volume=marketTrack.volume=settings.mute?0:settings.music;if(ctx){fx.gain.value=settings.mute?0:settings.fx;music.gain.value=settings.mute?0:settings.music;}}
+function update(){for(const a of Object.values(entrances))a.volume=settings.mute?0:settings.fx;soundtrack.volume=marketTrack.volume=settings.mute?0:settings.music;for(const a of Object.values(bossTracks))a.volume=settings.mute?0:Math.min(1,settings.music*(intense?1.35:1));if(ctx){fx.gain.value=settings.mute?0:settings.fx;music.gain.value=settings.mute?0:settings.music;}}
 function tone(f,end,d,v,type='sine',delay=0,out=fx){const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d);}
 function noise(d,v,frequency=1000,delay=0){const t=ctx.currentTime+delay,b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*d),ctx.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;const n=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();n.buffer=b;f.type='bandpass';f.frequency.value=frequency;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);n.connect(f);f.connect(g);g.connect(fx);n.start(t);}
 export function sound(k){if(!ctx||ctx.state!=='running')return;const r=.88+Math.random()*.24;switch(k){
-case 'paper':noise(.09,.16,1900*r);noise(.07,.09,3100*r,.035);break;
+case 'reward': [880,1175,1568].forEach((f,i)=>tone(f,f,.22,.12,'sine',i*.07));break;case 'promotion':[392,523,659,784].forEach((f,i)=>tone(f,f,.38,.15,'sine',i*.1));break;case 'paper':noise(.09,.16,1900*r);noise(.07,.09,3100*r,.035);break;
 case 'card-rich':noise(.15,.24,1200*r);noise(.08,.12,2800*r,.04);break;
 case 'blade':noise(.13,.32,2300*r);noise(.17,.42,420*r,.035);tone(105*r,43,.19,.19,'triangle',.035);break;
 case 'heavy':noise(.22,.42,280*r);tone(85*r,28,.32,.3,'triangle');noise(.12,.24,1700*r,.04);break;
