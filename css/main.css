@@ -804,3 +804,20 @@ body:has(#screen-results.active) .app-shell{width:min(1500px,calc(100% - 24px));
 @media(max-width:800px){#screen-results .victory-layout.with-boss,#screen-results.ordinary-victory .with-victory-art,.promotion-grid{grid-template-columns:1fr}#screen-results .results-panel{padding:10px} }
 @media(max-width:420px){#screen-results .victory-layout>div{grid-template-columns:1fr}.promotion-options{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.promotion-ready:not(.promotion-selected){animation:none}}
+
+/* 0.6.22: positive rewards and clear required blessing choices. */
+.promotion-option.promotion-health:not([aria-pressed=true]){color:#695321;background:#eae0bf;border-color:#b49a50}
+.forge-celebration button[hidden]{display:none!important}
+#screen-results .blessing-panel{margin:6px 0;padding:5px 8px;background:#eee4ce;border:1px solid #b69a50;text-align:center}
+#screen-results .blessing-panel h3{color:#795324;margin:0;font-size:20px}
+#screen-results .blessing-instruction{font-size:15px;line-height:1.2;margin:3px 0 5px;color:#59472b}
+#screen-results .blessing-grid{margin:0;gap:7px}
+#screen-results .blessing-grid .blessing{padding:5px 8px;gap:2px;min-height:0;background:#faf2de;border:2px solid #b69a50;color:#49371e;line-height:1.15}
+#screen-results .blessing-grid .blessing strong{font-size:17px}
+#screen-results .blessing-grid .blessing strong span{color:#96702b;font-size:20px}
+#screen-results .blessing-grid .blessing b{font-size:17px;color:#49643a}
+#screen-results .blessing-select{font-size:13px;font-weight:bold;text-transform:uppercase;background:#e5d4a6;color:#62491e;padding:2px 12px;border-radius:2px}
+#screen-results .blessing-pending .blessing{animation:promotion-glow 1.8s ease-in-out infinite alternate}
+#screen-results .blessing-grid .blessing[aria-pressed=true]{background:#f3d99b;outline:3px solid #805b20;outline-offset:-3px}
+#screen-results .blessing-grid .blessing:hover:not(:disabled){background:#f3d99b}
+@media(prefers-reduced-motion:reduce){#screen-results .blessing-pending .blessing{animation:none}}
