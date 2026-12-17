@@ -71,7 +71,7 @@ function loadMeta() {
 }
 function saveGame() {
   if(!run.active)return;
-  const payload = { meta, run, nextUnitId, version:"0.6.20" };
+  const payload = { meta, run, nextUnitId, version:"0.6.21" };
   localStorage.setItem("ratKingdomSave", JSON.stringify(payload));
   localStorage.setItem("ratKingdomMeta", JSON.stringify(meta));
   $("save-status").textContent = "Saved locally";
@@ -80,8 +80,8 @@ function saveGame() {
 function loadGame() {
   try {
     const saved = JSON.parse(localStorage.getItem("ratKingdomSave"));
-    if (!saved || !["0.6.13","0.6.14","0.6.15","0.6.16","0.6.17","0.6.18","0.6.19","0.6.20"].includes(saved.version)) { log("No saved expedition found."); return false; }
-    meta = saved.meta || meta; run = saved.run; if(saved.version!=="0.6.20"&&run.result?.chosen)run.result.blessingConfirmed=true; nextUnitId = saved.nextUnitId || 1;
+    if (!saved || !["0.6.13","0.6.14","0.6.15","0.6.16","0.6.17","0.6.18","0.6.19","0.6.20","0.6.21"].includes(saved.version)) { log("No saved expedition found."); return false; }
+    meta = saved.meta || meta; run = saved.run; if(!["0.6.20","0.6.21"].includes(saved.version)&&run.result?.chosen)run.result.blessingConfirmed=true; nextUnitId = saved.nextUnitId || 1;
     if(!run.map){run.map=generateMap(Math.floor((run.chapter||0)/3)+1);run.chapter=(run.map.region-1)*3;openMap();return true;} if(run.map.phase==="map"){openMap();return true;} if(run.map.phase==="room"){renderRoom();return true;} if(run.map.phase==="market"){openMarket();return true;} if(run.map.phase==="boss-intro"){const b=currentBoss();presentBoss(b);return true;} renderCombat(); if(run.battleOver && run.result?.boss && !run.result.chosen && run.result.won){renderResults();showScreen("results");}else if(run.battleOver && alive(run.party).length){renderResults();showScreen("results");} else showScreen(run.battleOver ? "chronicle" : "combat");
     $("save-status").textContent = "Save loaded";
     return true;
@@ -173,7 +173,7 @@ function effective(c,extra=0){const s=stats();return Math.max(0,c.value+extra+(d
 function cardText(c,extra=0){let t=c.effect==='buff_all'?`All damage cards deal ${c.value} extra damage this turn.`:c.text.replace(/\d+/,String(effective(c,extra)));if(c.effect==='plague')t=t.replace(/\d+ rot/,`${3+(c.extraRot||0)+stats().poison} rot`);return t;}
 function renderCombat() {
   if(!run.active) return;
-  const boss=run.enemies.find(e=>e.boss);bossIntensity(!!boss&&boss.hp/boss.maxHp<=.25);
+  const boss=run.enemies.find(e=>e.boss);$("enemy-heading").textContent=boss?boss.name:"Enemy forces";bossIntensity(!!boss&&boss.hp/boss.maxHp<=.25);
   $("cheese-count").textContent=run.resources.cheese;
   $("scrap-count").textContent=run.resources.scrap;
   $("spore-count").textContent=run.resources.spores;
@@ -210,7 +210,7 @@ function unitMarkup(u,enemy) {
     <div class="unit-symbol ${(u.boss||portraits[u.id])?"illustrated-unit":""}">${portraitMarkup(u)}</div>${(u.boss||portraits[u.id])?'<button type="button" class="inspect-art" aria-label="Enlarge artwork" title="Enlarge artwork">🔍</button>':''}<div class="unit-name">${u.name}</div><div class="unit-role">${u.title||u.trait||""}</div>
     <div class="health-track"><div class="health-fill" style="width:${pct}%"></div></div>
     <div class="unit-meta"><span>♥ ${Math.max(0,u.hp)}/${u.maxHp}</span><span>${u.block?`▣ ${u.block}`:""}</span></div>
-    ${enemy?(u.boss?`<span class="intent boss-intent"><strong>${describe(u)[0]}</strong><small>${describe(u)[1]}</small></span>`:`<span class="intent">⚔ INTENDS ${enemyDamage(u)} DAMAGE</span>`):(u.poison?`<div class="unit-status">☠ ROT ${u.poison}</div>`:"")}
+    ${enemy?(u.boss?`<span class="intent boss-intent ${intent(u)[2]==='shed'?'intent-defence':''}"><strong>${describe(u)[0]}</strong><small>${describe(u)[1]}</small></span>`:`<span class="intent"><strong>⚔ INTENDS ${enemyDamage(u)} DAMAGE</strong></span>`):(u.poison?`<div class="unit-status">☠ ROT ${u.poison}</div>`:"")}
     ${!enemy?`<div class="rat-perk">${u.alive?perkMarkup(u.id):'Fallen · bonus lost'}</div>`:""}
   </div>`;
 }
@@ -425,7 +425,17 @@ function completeRoom(){const m=run.map;if(!m.pending)return;m.current=m.pending
 $('room-continue').onclick=completeRoom;$('market-next').onclick=completeRoom;
 
 function regionTransition(){const el=$("region-transition"),region=run.map.region;el.querySelector("h2").textContent=["I","II","III","IV"][region-1]||String(region);el.querySelector("h3").textContent=`Region ${region}`;el.querySelector("p").textContent=["Every kingdom begins beneath the dirt.","Deeper into the darkness.","Not all shadows are empty.","The crown awaits the worthy."][(region-1)%4];el.showModal();if(region===1){setMusic("silent");playEntrance("expedition");}else sound("turn");const timer=setTimeout(()=>{if(el.open)el.close();},3000);el.onclose=()=>{clearTimeout(timer);if(region===1){stopEntrance("expedition");setMusic("menu");}};el.onclick=()=>el.close();}
-function renderPromotions(){if(!run.result?.won)return;const panel=document.createElement("section");panel.className="progression-panel";panel.innerHTML='<h3>Rat experience</h3>';for(const u of run.party.filter(u=>u.alive)){const row=document.createElement("div");row.className="progression-row";row.innerHTML=`<strong>${escapeHtml(u.name)} · ${ranks[u.rank||0]}</strong><span>XP ${u.xp||0} / ${Math.min(15,5*((u.rank||0)+1))}</span>`;if(canPromote(u)){for(const [choice,label] of [["block","Iron Hide · +2 gang block"],["health","Hard to Kill · +5 maximum HP"]]){const btn=document.createElement("button");btn.className="button";btn.textContent=label;btn.setAttribute("aria-pressed",String(run.result.promotionChoices?.[u.unitId]===choice));btn.onclick=()=>{run.result.promotionChoices??={};run.result.promotionChoices[u.unitId]=choice;renderResults();};row.append(btn);}}panel.append(row);}$("result-details").append(panel);if(run.party.some(u=>canPromote(u)&&!run.result.promotionChoices?.[u.unitId]))$("continue-results-button").disabled=true;}
+function renderPromotions(){
+ if(!run.result?.won)return;
+ const live=run.party.filter(u=>u.alive), eligible=live.filter(canPromote), choices=run.result.promotionChoices||{}, selected=eligible.filter(u=>choices[u.unitId]).length;
+ const panel=document.createElement("section");panel.className="progression-panel promotion-panel";
+ panel.innerHTML=eligible.length?`<h3>✦ Promotion earned ✦</h3><p class="promotion-instruction">Choose one upgrade for each eligible rat. <strong>${selected} / ${eligible.length} selected</strong></p>`:'<h3>Rat experience</h3>';
+ const grid=document.createElement('div');grid.className='promotion-grid';
+ for(const u of live){const row=document.createElement('div'), ready=canPromote(u), rank=u.rank||0, xp=u.xp||0, goal=Math.min(15,5*(rank+1));row.className='promotion-rat'+(ready?' promotion-ready':'')+(ready&&choices[u.unitId]?' promotion-selected':'');
+ row.innerHTML=`<div class="promotion-name"><strong>${escapeHtml(u.name)}</strong><span>${ranks[rank]}${ready?' → '+ranks[rank+1]:''}</span></div>`;
+ if(ready){const options=document.createElement('div');options.className='promotion-options';for(const [choice,name,detail,icon] of [['block','Iron Hide','+2 gang block','▣'],['health','Hard to Kill','+5 maximum HP','♥']]){const btn=document.createElement('button');btn.type='button';btn.className='button promotion-option promotion-'+choice;const picked=choices[u.unitId]===choice;btn.innerHTML=`<strong>${icon} ${name}${picked?' ✓':''}</strong><span>${detail}</span>`;btn.setAttribute('aria-pressed',String(picked));btn.onclick=()=>{run.result.promotionChoices??={};run.result.promotionChoices[u.unitId]=choice;renderResults();};options.append(btn);}row.append(options);}else{row.insertAdjacentHTML('beforeend',`<div class="promotion-xp">XP ${xp} / ${goal}</div><div class="health-track"><div class="health-fill" style="width:${Math.min(100,xp/goal*100)}%"></div></div>`);}grid.append(row);}
+ panel.append(grid);$("result-details").append(panel);if(selected<eligible.length)$("continue-results-button").disabled=true;
+}
 function evolutionChanges(c,next){const out=[];const add=(label,a,b,lower=false)=>{if(a!==b)out.push([`${label}: ${a} → ${b}`, (lower?b<a:b>a)?'gain':'loss']);};const block=['block','scramble'].includes(c.effect);add(block?'Block':'Damage',effective(c),effective(next));add('Energy',c.cost,next.cost,true);const rot=x=>x.effect==='plague'?3+(x.extraRot||0)+stats().poison:0;add('Rot damage',rot(c),rot(next));add('Block to every ally',c.extraGuard||0,next.extraGuard||0);if(c.effect==='random_damage'&&next.effect==='damage')out.push(['Choose your target instead of a random enemy','gain']);if(next.effect==='scramble'&&c.effect!=='scramble')out.push(['Draw a card at half health or below','gain']);return out;}
 function renderEvolutions(deck){
  const panel=$("market-evolutions");panel.replaceChildren();

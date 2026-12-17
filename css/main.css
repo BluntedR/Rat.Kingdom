@@ -764,3 +764,43 @@ body:has(#screen-market.active) .app-shell{width:min(1600px,calc(100% - 32px));m
 .forge-change{font-weight:700;margin:6px 0}.forge-change.gain{color:#b8db95}.forge-change.loss{color:#ff9c91}.blessing[aria-pressed=true]{outline:3px solid #b68a36;outline-offset:-3px;background:#f2dfad}.art-loading{visibility:hidden!important}#boss-intro-art:not(.art-loading),#room-art:not(.art-loading){animation:art-reveal-620 .35s ease-out}@keyframes art-reveal-620{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:reduce){#boss-intro-art,#room-art{animation:none!important}}
 
 .progression-row button[aria-pressed=true]{outline:3px solid #b68a36;background:#f2dfad;color:#392b1d}
+
+/* 0.6.21: compact victory and readable tactical intentions. */
+body:has(#screen-results.active) .app-shell{width:min(1500px,calc(100% - 24px));margin:6px auto;min-height:0}
+#screen-results .results-panel,#screen-results.ordinary-victory .results-panel,#screen-results:has(.with-boss) .results-panel{width:calc(100% - 16px);max-width:1400px;margin:6px auto;padding:12px 20px}
+#screen-results h2,#screen-results:has(.with-boss) h2{font-size:clamp(28px,4dvh,48px);margin:2px 0}
+#screen-results #result-copy{font-size:16px;margin:4px 0}
+#screen-results .result-details,#screen-results:has(.with-boss) .result-details{padding:0;margin:6px 0}
+#screen-results h3,#screen-results:has(.with-boss) h3{font-size:19px;margin:5px 0}
+#screen-results .victory-layout.with-boss,#screen-results.ordinary-victory .with-victory-art{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;align-items:center}
+#screen-results .victory-layout>img{width:100%;height:auto;max-height:27dvh;object-fit:contain}
+#screen-results .victory-layout>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+#screen-results .victory-layout>div>h3,#screen-results .victory-layout>div>.reward-grid{grid-column:1/-1}
+#screen-results .reward-grid>div,#screen-results .blessing{padding:6px;gap:2px}
+#screen-results .reward-grid b{font-size:20px}
+#screen-results .result-rat{margin:0;padding:3px 6px;gap:6px;min-width:0}
+#screen-results .result-rat img{width:28px;height:40px;flex:none}
+#screen-results .result-rat strong{font-size:15px;overflow-wrap:anywhere}
+#screen-results .result-rat span{display:block;float:none;font-size:13px;margin:0}
+#screen-results .promotion-panel{margin:8px 0;padding:8px 12px;text-align:left}
+#screen-results .promotion-panel h3{text-align:center;color:#795324;margin:0 0 4px}
+#screen-results .promotion-instruction{text-align:center;font-size:16px;margin:4px 0 8px;color:#79382e}
+.promotion-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.promotion-rat{border:1px solid #b9a47a;background:#fff9eb;padding:6px 8px;min-width:0}
+.promotion-name{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:16px}
+.promotion-name span,.promotion-xp{font-size:14px;color:#725323}
+.promotion-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:5px}
+.promotion-option.button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px;font:16px Georgia,serif;white-space:normal;text-align:center;color:#394a32;background:#e1e5d5;border:1px solid #78856a}
+.promotion-option.promotion-health{color:#803c30;background:#eed9ca;border-color:#a5785f}
+.promotion-option span{font-size:14px}
+.promotion-option[aria-pressed=true]{outline:2px solid #805b20;outline-offset:-2px;background:#f3d99b;color:#39291b}
+.promotion-ready:not(.promotion-selected){border:2px solid #b38431;animation:promotion-glow 1.8s ease-in-out infinite alternate}
+@keyframes promotion-glow{to{box-shadow:inset 0 0 12px #e4b94e88,0 0 7px #b3843177}}
+#screen-results #continue-results-button{padding:9px 18px;font-size:16px}
+#screen-combat .intent{font:700 16px/1.2 Georgia,serif;color:#762d22;background:#f0dcc1;border:1px solid #a45b42;padding:5px 8px;text-align:center;white-space:normal}
+#screen-combat .boss-intent strong{font-size:19px;text-transform:uppercase}
+#screen-combat .boss-intent small{font:600 16px/1.25 Georgia,serif;color:#39291b}
+#screen-combat .intent-defence{background:#e1e5d5;color:#394a32;border-color:#78856a}
+@media(max-width:800px){#screen-results .victory-layout.with-boss,#screen-results.ordinary-victory .with-victory-art,.promotion-grid{grid-template-columns:1fr}#screen-results .results-panel{padding:10px} }
+@media(max-width:420px){#screen-results .victory-layout>div{grid-template-columns:1fr}.promotion-options{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.promotion-ready:not(.promotion-selected){animation:none}}
