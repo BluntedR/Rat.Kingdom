@@ -821,3 +821,8 @@ body:has(#screen-results.active) .app-shell{width:min(1500px,calc(100% - 24px));
 #screen-results .blessing-grid .blessing[aria-pressed=true]{background:#f3d99b;outline:3px solid #805b20;outline-offset:-3px}
 #screen-results .blessing-grid .blessing:hover:not(:disabled){background:#f3d99b}
 @media(prefers-reduced-motion:reduce){#screen-results .blessing-pending .blessing{animation:none}}
+
+/* Treasure Vault reward only: balanced inset artwork and content. */
+#screen-room .room-panel[data-room-type="treasure"][data-room-resolved="true"]{padding:clamp(12px,1.5vw,24px);gap:clamp(12px,1.5vw,24px);align-items:center}
+#screen-room .room-panel[data-room-type="treasure"][data-room-resolved="true"] .room-art{width:100%;height:auto;border:1px solid #a88a4d;box-sizing:border-box}
+#screen-room .room-panel[data-room-type="treasure"][data-room-resolved="true"] .room-content{padding:0}
