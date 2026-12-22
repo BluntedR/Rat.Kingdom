@@ -832,3 +832,6 @@ body:has(#screen-results.active) .app-shell{width:min(1500px,calc(100% - 24px));
 #screen-combat .enemy-side .intent small{display:block;overflow-wrap:anywhere;font-size:clamp(11px,.85vw,15px);color:#39291b}
 @media(max-width:900px){#screen-combat .battlefield{grid-template-columns:1fr}#screen-combat .battle-divider{display:none}}
 .forge-celebration img{height:48dvh;object-fit:contain}
+
+/* Cunning explanation spans the gang statistics grid. */
+.cunning-detail{grid-column:1/-1;font-size:12px;line-height:1.35;color:#59442c}
