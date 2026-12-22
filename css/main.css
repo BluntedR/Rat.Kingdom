@@ -826,3 +826,9 @@ body:has(#screen-results.active) .app-shell{width:min(1500px,calc(100% - 24px));
 #screen-room .room-panel[data-room-type="treasure"][data-room-resolved="true"]{padding:clamp(12px,1.5vw,24px);gap:clamp(12px,1.5vw,24px);align-items:center}
 #screen-room .room-panel[data-room-type="treasure"][data-room-resolved="true"] .room-art{width:100%;height:auto;border:1px solid #a88a4d;box-sizing:border-box}
 #screen-room .room-panel[data-room-type="treasure"][data-room-resolved="true"] .room-content{padding:0}
+
+/* Multi-enemy battlefield only */
+#screen-combat .battlefield{grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr)}
+#screen-combat .enemy-side .intent small{display:block;overflow-wrap:anywhere;font-size:clamp(11px,.85vw,15px);color:#39291b}
+@media(max-width:900px){#screen-combat .battlefield{grid-template-columns:1fr}#screen-combat .battle-divider{display:none}}
+.forge-celebration img{height:48dvh;object-fit:contain}
